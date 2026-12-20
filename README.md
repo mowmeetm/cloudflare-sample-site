@@ -1,14 +1,26 @@
-# Model Decision Atelier — AI 모델 사고 수준별 선택 보드
+# Misc Cloud Sync & Personal MCP Server
 
-Artificial Analysis Intelligence Index v5.0.2 (기준: 2026-11-27 17:25 KST / 00:25 PST)를 바탕으로,
-**Gemini 4 네온 · 탄소 · 수소**와 **Gemini 4 수소(54점) 이상의 모든 상위 프론티어 모델**을
-사고 수준(Low / Medium / High / Xhigh / Max)별로 비교할 수 있는 정적 웹 도구입니다.
+Cloudflare Pages + Pages Functions 기반의 개인용 무료 클라우드 백엔드입니다.
 
-## 주요 기능
+## 유지되는 기존 MCP 서버 (무변경)
+- **Kakao PlayMCP 프록시**: `/mcp`, `/playmcp-setup`
+- **Google Tasks MCP**: `/tasks-mcp`, `/tasks-setup`, `/tasks-oauth/callback`
+- **OAuth 2.1 서버**: `/oauth/*`, `/.well-known/*`
+- **아이콘 자산**: `/mcp-icons/*`
 
-- **목적별 즉시 추천 바**: 밸런스 주력, 최고 지능, 빠른 반복 작업, 토큰 절약, 가성비, 장기 추론 목적에 맞는 최적 모델과 사고 수준 추천
-- **Gemini 4 핵심 3종 카드 (네온 · 탄소 · 수소)**: 개별 및 일괄 사고 수준 전환으로 AA 지능, 작업 시간, 출력 토큰, 태스크 비용, 출력 속도 비교
-- **사고 수준별 효율 궤적 차트**: X축(작업 시간 / 출력 토큰 / 비용) 전환 및 랩 필터링, AA 54점 기준선 제공
-- **4 수소 이상 전체 모델 매트릭스**: Claude Fable 5.2, GPT-6.2 Astra, Gemini 4 Neon/Carbon/Hydrogen, Claude Opus 5.5, GPT-6.2 Sol, Claude Sonnet 5.5 정렬·필터 표
-- **구석 참고 섹션**: Gemini 4 아르곤 및 Gemini 3.8 플래시 보조 비교 카드
-- **추정치 투명 표기**: AA 미공개 하위 단계 토큰량·수치는 `추정` 배지로 명시
+## 추가된 Misc 클라우드 동기화 API (`/api/misc/*`)
+- `GET /api/misc/ping` — 서버 상태 확인
+- `GET /api/misc/health` — 백엔드(D1/KV) 및 데이터 건수 조회
+- `GET/POST/DELETE /api/misc/music/history` — Android · Chrome 확장 프로그램 음악 청취 기록 통합 저장 (30분 중복 방지)
+- `GET /api/misc/music/stats` — 최근 청취 순위 집계
+- `GET/PUT /api/misc/sync/ddays` — 디데이 카운트다운 양방향 동기화
+- `GET/PUT /api/misc/sync/phrases` — 문구 보관함 양방향 동기화
+- `GET /api/misc/sync/bundle` — 전체 동기화 번들 조회
+
+## 무료 데이터베이스 구성
+1. **별도 설정 없이 즉시 동작**: 기존에 바인딩된 `PLAYMCP_KV`를 자동으로 폴백 스토리지로 사용합니다.
+2. **D1 SQLite로 업그레이드 (권장 · 완전 무료)**:
+   - Cloudflare Dashboard → **Storage & Databases → D1 SQLite** → 데이터베이스 생성 (예: `misc-db`)
+   - 이 Pages 프로젝트 → **Settings → Bindings → Add → D1 database** → 변수명 `MISC_DB`로 연결 후 재배포
+   - 첫 요청 시 테이블(`music_play_history`, `misc_kv_docs`)이 자동 생성됩니다 (`migrations/0001_misc_init.sql` 참고).
+3. **인증 키**: 기존 `ADMIN_PASSWORD` (또는 별도 `MISC_SYNC_KEY` 환경 변수)를 사용합니다.

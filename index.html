@@ -1,305 +1,120 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI 모델 사고 수준별 의사결정 보드 — Gemini 4 &amp; Frontier AA Index</title>
-  <meta
-    name="description"
-    content="Gemini 4 수소·네온·탄소 및 Artificial Analysis 지능 지수 54점 이상 상위 프론티어 모델의 사고 수준별 AA 지능, 작업 시간, 토큰 사용량, 비용 비교 도구입니다."
-  />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-    rel="stylesheet"
-  />
-  <link
-    rel="stylesheet"
-    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"
-  />
-  <link rel="stylesheet" href="./styles.css" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Misc Cloud Hub</title>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a href="#top" class="brand" id="brand-home">
-        <span class="brand-emblem">Aa</span>
-        <span class="brand-text">
-          <span class="brand-title">Model Decision Atelier</span>
-          <span class="brand-sub">사고 수준별 AI 모델 선택 보드 · AA Index v5.0.2</span>
-        </span>
-      </a>
+  <div class="bg-orb orb-1"></div>
+  <div class="bg-orb orb-2"></div>
 
-      <div class="topbar-meta">
-        <span class="timestamp-chip mono" id="reference-timestamp" title="Artificial Analysis 기준 수집 일시">
-          기준: 2026.11.27 17:25 KST (00:25 PST)
-        </span>
-        <a
-          href="https://artificialanalysis.ai/leaderboards/models"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="aa-link-btn"
-          id="aa-leaderboard-link"
-        >
-          AA 리더보드 바로가기 ↗
-        </a>
-        <button type="button" class="icon-btn" id="theme-toggle-btn" aria-label="테마 전환">
-          다크 모드
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main id="top">
-    <!-- Hero + Instant Advisor -->
-    <section class="hero">
-      <div class="container">
-        <div class="hero-top">
-          <div>
-            <span class="eyebrow">Reasoning Effort × Intelligence × Time × Tokens</span>
-            <h1 class="hero-title">
-              지금 작업에 <em>정확히</em> 맞는<br />
-              모델과 사고 수준 찾기
-            </h1>
-          </div>
-          <p class="hero-desc">
-            <strong>Gemini 4 네온 · 탄소 · 수소</strong>를 중심으로, 현재
-            <strong>Gemini 4 수소(AA 54점) 이상의 모든 상위 모델</strong>을 사고 수준(Low~Max)별로
-            정리했습니다. 지능 점수뿐 아니라 실제 <strong>작업 소요 시간</strong>과
-            <strong>토큰 사용량</strong>을 한눈에 비교해 보세요.
-          </p>
-        </div>
-
-        <div class="advisor-panel" aria-label="작업 목적별 즉시 추천">
-          <div class="advisor-left">
-            <span class="advisor-label">지금 어떤 작업이 가장 중요하신가요?</span>
-            <div class="intent-pills" id="intent-pills" role="tablist">
-              <button type="button" class="intent-pill active" data-intent="balanced" id="intent-balanced">
-                실전 주력 밸런스
-              </button>
-              <button type="button" class="intent-pill" data-intent="max-iq" id="intent-max-iq">
-                무조건 최고 지능
-              </button>
-              <button type="button" class="intent-pill" data-intent="fast" id="intent-fast">
-                빠른 응답 · 반복 작업
-              </button>
-              <button type="button" class="intent-pill" data-intent="low-token" id="intent-low-token">
-                토큰 절약 · 고효율
-              </button>
-              <button type="button" class="intent-pill" data-intent="budget" id="intent-budget">
-                최강 가성비 (55+)
-              </button>
-              <button type="button" class="intent-pill" data-intent="deep" id="intent-deep">
-                장기 추론 · 과학/터미널
-              </button>
-            </div>
-          </div>
-
-          <div class="advisor-result" id="advisor-result" aria-live="polite">
-            <!-- Populated by script.js -->
-          </div>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">M</span>
+        <div>
+          <h1>Misc Cloud</h1>
+          <p class="subtitle">Android · Desktop · Chrome 확장 통합 무료 동기화 서버</p>
         </div>
       </div>
+      <div class="top-actions">
+        <span id="backendPill" class="pill pill-muted">연결 확인 중…</span>
+        <a class="pill-link" href="/playmcp-setup">Kakao MCP</a>
+        <a class="pill-link" href="/tasks-setup">Google Tasks MCP</a>
+      </div>
+    </header>
+
+    <!-- 로그인 카드 -->
+    <section id="authSection" class="card auth-card">
+      <h2>동기화 대시보드 잠금 해제</h2>
+      <p class="desc">
+        Cloudflare Pages 환경 변수에 설정된 <code>ADMIN_PASSWORD</code> (또는 <code>MISC_SYNC_KEY</code>)를 입력하면
+        안드로이드·PC 청취 기록, 디데이, 문구 보관함을 확인할 수 있습니다.
+      </p>
+      <form id="authForm" class="auth-form">
+        <input id="syncKeyInput" type="password" placeholder="관리자 비밀번호 (ADMIN_PASSWORD)" autocomplete="current-password" required />
+        <button type="submit" class="btn-primary">연결하기</button>
+      </form>
+      <p id="authError" class="err-msg" hidden></p>
     </section>
 
-    <!-- Main Spotlight: Gemini 4 Core Trio -->
-    <section class="section" id="gemini-core">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">Primary Focus · Google Gemini 4 Core</span>
-            <h2 class="section-title">Gemini 4 핵심 3종 — 네온 · 탄소 · 수소</h2>
-            <p class="section-sub">
-              각 카드에서 사고 수준을 바꿔 보거나, 우측 동기화 버튼으로 3개 모델을 같은 단계에서 비교하세요.
+    <!-- 대시보드 본문 -->
+    <section id="dashboardSection" class="dashboard" hidden>
+      <div class="stats-grid">
+        <article class="card stat-card">
+          <span class="stat-label">스토리지 백엔드</span>
+          <strong id="statBackend" class="stat-value">-</strong>
+          <span id="statBackendHint" class="stat-sub">무료 티어 실행 중</span>
+        </article>
+        <article class="card stat-card">
+          <span class="stat-label">누적 청취 기록</span>
+          <strong id="statHistoryCount" class="stat-value">0</strong>
+          <span class="stat-sub">Android + PC 통합</span>
+        </article>
+        <article class="card stat-card">
+          <span class="stat-label">디데이 카운트다운</span>
+          <strong id="statDdayCount" class="stat-value">0</strong>
+          <span class="stat-sub">양방향 동기화</span>
+        </article>
+        <article class="card stat-card">
+          <span class="stat-label">문구 보관함</span>
+          <strong id="statPhraseCount" class="stat-value">0</strong>
+          <span class="stat-sub">위젯 · 데스크톱 연동</span>
+        </article>
+      </div>
+
+      <div class="toolbar">
+        <div class="endpoint-box">
+          <span class="endpoint-label">동기화 서버 주소</span>
+          <code id="serverOriginCode">-</code>
+        </div>
+        <div class="toolbar-btns">
+          <button id="copyOriginBtn" class="btn-tonal" type="button">주소 복사</button>
+          <button id="refreshBtn" class="btn-tonal" type="button">새로고침</button>
+          <button id="logoutBtn" class="btn-ghost" type="button">잠그기</button>
+        </div>
+      </div>
+
+      <div class="content-grid">
+        <section class="card">
+          <div class="section-head">
+            <h3>최근 청취 기록</h3>
+            <span id="recentCountLabel" class="muted">최근 60곡</span>
+          </div>
+          <div id="historyList" class="list-stack"></div>
+        </section>
+
+        <div class="side-stack">
+          <section class="card">
+            <div class="section-head">
+              <h3>최근 30일 TOP 곡</h3>
+            </div>
+            <div id="topSongsList" class="list-stack compact"></div>
+          </section>
+
+          <section class="card">
+            <div class="section-head">
+              <h3>디데이 &amp; 문구</h3>
+            </div>
+            <div id="ddaysList" class="chip-stack"></div>
+            <div id="phrasesList" class="quote-stack"></div>
+          </section>
+
+          <section class="card hint-card">
+            <h3>Cloudflare D1 업그레이드 (선택 · 무료)</h3>
+            <p class="desc">
+              현재 <code>PLAYMCP_KV</code>로도 즉시 작동합니다. 하루 쓰기 한도를 10만 회로 늘리려면
+              Cloudflare 대시보드 → <strong>Workers &amp; Pages → D1</strong>에서 DB를 생성하고
+              이 Pages 프로젝트의 <strong>Settings → Bindings</strong>에 변수명 <code>MISC_DB</code>로 연결하면 자동 전환됩니다.
             </p>
-          </div>
-
-          <div class="sync-bar" role="group" aria-label="핵심 3종 사고 수준 일괄 동기화">
-            <span class="sync-label">일괄 전환</span>
-            <button type="button" class="seg-btn" data-sync="low" id="sync-low">Low</button>
-            <button type="button" class="seg-btn" data-sync="medium" id="sync-medium">Medium</button>
-            <button type="button" class="seg-btn" data-sync="high" id="sync-high">High</button>
-            <button type="button" class="seg-btn active" data-sync="top" id="sync-top">최고치</button>
-          </div>
+          </section>
         </div>
-
-        <div class="core-grid" id="core-cards-grid">
-          <!-- Populated by script.js -->
-        </div>
-      </div>
-    </section>
-
-    <!-- Frontier Trajectory Chart -->
-    <section class="section" id="frontier-chart">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">Pareto Trajectory · AA 54+ Frontier</span>
-            <h2 class="section-title">사고 수준별 효율 궤적 (4 수소 이상 전체 비교)</h2>
-            <p class="section-sub">
-              왼쪽 위에 가까울수록 적은 시간·토큰·비용으로 더 높은 지능을 냅니다. 점에 마우스를 올리면 상세 수치가 표시됩니다.
-            </p>
-          </div>
-
-          <div class="sync-bar" role="tablist" aria-label="차트 X축 지표 선택">
-            <span class="sync-label">X축</span>
-            <button type="button" class="seg-btn active" data-xaxis="timeMin" id="xaxis-time">작업 시간 (분)</button>
-            <button type="button" class="seg-btn" data-xaxis="tokensM" id="xaxis-tokens">토큰 사용 (M)</button>
-            <button type="button" class="seg-btn" data-xaxis="costUsd" id="xaxis-cost">태스크 비용 ($)</button>
-          </div>
-        </div>
-
-        <div class="chart-card">
-          <div class="chart-controls">
-            <div class="lab-filters" id="lab-filters">
-              <button type="button" class="lab-pill active" data-lab="Google" id="lab-google">
-                <span class="dot" style="background: var(--neon);"></span>Google (Gemini 4)
-              </button>
-              <button type="button" class="lab-pill active" data-lab="OpenAI" id="lab-openai">
-                <span class="dot" style="background: var(--openai);"></span>OpenAI (GPT-6.2)
-              </button>
-              <button type="button" class="lab-pill active" data-lab="Anthropic" id="lab-anthropic">
-                <span class="dot" style="background: var(--anthropic);"></span>Anthropic (Claude)
-              </button>
-            </div>
-
-            <label class="icon-btn" style="display: inline-flex; align-items: center; gap: 7px; cursor: pointer;">
-              <input type="checkbox" id="toggle-54-only" />
-              <span>AA 54점 이상(4 수소+) 구간만 표시</span>
-            </label>
-          </div>
-
-          <div class="chart-stage" id="chart-stage">
-            <svg class="chart-svg" id="frontier-svg" role="img" aria-label="AI 모델 사고 수준별 효율 산점도"></svg>
-            <div class="chart-tooltip" id="chart-tooltip"></div>
-          </div>
-
-          <div class="chart-legend-note">
-            <span>실선 궤적: 동일 모델 내 Low → Medium → High → Xhigh → Max 이동 경로</span>
-            <span>점선 기준선: Gemini 4 Hydrogen (Xhigh) = AA 54점</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Full Frontier Table -->
-    <section class="section" id="frontier-table">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="eyebrow">Complete Matrix · Sorted by Intelligence</span>
-            <h2 class="section-title">4 수소(54점) 이상 전체 모델 · 사고 수준별 통계표</h2>
-            <p class="section-sub">
-              열 제목을 클릭해 정렬할 수 있습니다. <span class="est-tag">추정</span> 표시는 AA 미공개 하위 단계에 대해
-              실측 출력 속도×작업 시간 비율로 산출한 추정치입니다.
-            </p>
-          </div>
-        </div>
-
-        <div class="table-card">
-          <div class="table-toolbar">
-            <div class="sync-bar" role="tablist" aria-label="표 필터">
-              <button type="button" class="seg-btn active" data-table-mode="top54" id="tmode-top54">
-                54점 이상 전체 단계
-              </button>
-              <button type="button" class="seg-btn" data-table-mode="maxOnly" id="tmode-maxonly">
-                모델별 최고치만 (8종)
-              </button>
-              <button type="button" class="seg-btn" data-table-mode="allLevels" id="tmode-all">
-                상위 8종 전 단계
-              </button>
-            </div>
-
-            <div class="sync-bar" role="tablist" aria-label="사고 수준 필터">
-              <span class="sync-label">단계</span>
-              <button type="button" class="seg-btn active" data-effort-filter="all" id="ef-all">전체</button>
-              <button type="button" class="seg-btn" data-effort-filter="low" id="ef-low">Low</button>
-              <button type="button" class="seg-btn" data-effort-filter="medium" id="ef-medium">Med</button>
-              <button type="button" class="seg-btn" data-effort-filter="high" id="ef-high">High</button>
-              <button type="button" class="seg-btn" data-effort-filter="xhigh" id="ef-xhigh">Xhigh</button>
-              <button type="button" class="seg-btn" data-effort-filter="max" id="ef-max">Max</button>
-            </div>
-          </div>
-
-          <div class="table-wrap">
-            <table class="data-table" id="benchmark-table">
-              <thead>
-                <tr>
-                  <th>모델 / 개발사</th>
-                  <th>사고 수준</th>
-                  <th class="num sortable" data-sort="aa">AA 지능 ↕</th>
-                  <th class="num sortable" data-sort="timeMin">작업 시간 (분) ↕</th>
-                  <th class="num sortable" data-sort="tokensM">출력 토큰 (M) ↕</th>
-                  <th class="num sortable" data-sort="costUsd">태스크 비용 ($) ↕</th>
-                  <th class="num sortable" data-sort="speedTps">속도 (tok/s) ↕</th>
-                  <th class="num sortable" data-sort="ttftSec">첫 응답 (s) ↕</th>
-                  <th class="num">AA</th>
-                </tr>
-              </thead>
-              <tbody id="table-body">
-                <!-- Populated by script.js -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Methodology + Quiet Corner Dock (4 Argon & 3.8 Flash) -->
-    <section class="section" id="notes-and-corner">
-      <div class="container corner-layout">
-        <aside class="methodology-box">
-          <h3>데이터 기준 및 추정 방식 안내</h3>
-          <p>
-            모든 기본 수치는 <strong>Artificial Analysis Intelligence Index v5.0.2</strong>
-            (2026년 11월 27일 17:25 KST / 00:25 PST 기준)의 공식 리더보드 및 릴리스 비교 데이터를 반영했습니다.
-          </p>
-          <ul>
-            <li><strong>작업 시간(분):</strong> AA Intelligence Index 단일 태스크 평균 완료 시간 (낮을수록 빠름).</li>
-            <li><strong>출력 토큰(M):</strong> 전체 AA 지능 평가 수행 시 생성된 총 출력·사고 토큰 (중앙값 65.4M).</li>
-            <li><strong>추정치 산출:</strong> 최고 사고 수준(실측) 외 하위 단계의 토큰량은 AA 공식 정의(<code>작업시간 ∝ 출력토큰 ÷ 출력속도</code>)에 따라 비례 추정했으며 <span class="est-tag">추정</span> 배지로 구분했습니다.</li>
-            <li><strong>4 수소 이상 기준:</strong> Gemini 4 Hydrogen (Xhigh, AA 54점) 이상을 기록한 모든 현행 모델(총 8개 모델 계열)을 빠짐없이 포함했습니다.</li>
-          </ul>
-        </aside>
-
-        <aside class="corner-dock" aria-label="구석 참고: Gemini 4 아르곤 및 3.8 플래시">
-          <div class="corner-header">
-            <div>
-              <div class="corner-title">구석 참고 · 보조/이전 라인업</div>
-              <div class="corner-caption">주력 3종에 밀려 한켠에 둔 Gemini 4 아르곤 &amp; 3.8 플래시</div>
-            </div>
-            <a
-              href="https://artificialanalysis.ai/models/creators/google"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="aa-mini-link"
-            >
-              Google 전체 ↗
-            </a>
-          </div>
-
-          <div class="corner-grid" id="corner-cards-grid">
-            <!-- Populated by script.js -->
-          </div>
-        </aside>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <span>Model Decision Atelier · 기준 일시: 2026.11.27 17:25 KST (00:25 PST)</span>
-      <div class="footer-links">
-        <a href="https://artificialanalysis.ai/" target="_blank" rel="noopener noreferrer">Artificial Analysis 홈</a>
-        <a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener noreferrer">LLM 리더보드</a>
-        <a href="https://artificialanalysis.ai/models/creators/google" target="_blank" rel="noopener noreferrer">Google 모델 전체</a>
-        <a href="https://artificialanalysis.ai/methodology/intelligence-benchmarking" target="_blank" rel="noopener noreferrer">AA 평가 방법론</a>
-      </div>
-    </div>
-  </footer>
-
-  <script src="./data.js"></script>
-  <script src="./script.js"></script>
+  <script src="/script.js" defer></script>
 </body>
 </html>
