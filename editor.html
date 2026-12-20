@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Misc Editor — TXT · MD</title>
+  <link rel="stylesheet" href="/editor.css" />
+</head>
+<body>
+  <!-- 클라우드 문서 서랍 -->
+  <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
+  <aside id="vaultDrawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <strong>클라우드 문서함</strong>
+        <span id="vaultBackendLabel" class="drawer-sub">Cloudflare D1</span>
+      </div>
+      <button id="closeDrawerBtn" class="icon-btn" title="닫기" aria-label="닫기">✕</button>
+    </div>
+
+    <div id="vaultAuthBox" class="vault-auth">
+      <p>Cloudflare <code>ADMIN_PASSWORD</code>를 입력하면 <code>.md</code>·<code>.txt</code> 문서를 클라우드에 저장하고 어느 기기에서나 불러올 수 있습니다.</p>
+      <form id="vaultAuthForm">
+        <input id="vaultKeyInput" type="password" placeholder="ADMIN_PASSWORD" autocomplete="current-password" required />
+        <button type="submit" class="btn-solid">연결</button>
+      </form>
+      <p id="vaultAuthError" class="vault-err" hidden></p>
+    </div>
+
+    <div id="vaultListBox" class="vault-list-box" hidden>
+      <div class="vault-actions">
+        <input id="vaultSearchInput" type="search" placeholder="문서 검색…" />
+        <button id="newNoteBtn" class="btn-solid" type="button">+ 새 문서</button>
+      </div>
+      <div id="vaultNotesList" class="vault-notes"></div>
+    </div>
+  </aside>
+
+  <!-- 드래그 앤 드롭 오버레이 -->
+  <div id="dropOverlay" class="drop-overlay" hidden>
+    <div class="drop-card">
+      <strong>.md / .txt 파일을 여기에 놓으세요</strong>
+      <span>즉시 편집기로 열립니다</span>
+    </div>
+  </div>
+
+  <!-- 초미니멀 상단 바 -->
+  <header id="topbar" class="topbar">
+    <div class="bar-left">
+      <a href="/" class="icon-btn" title="Misc Cloud Hub로 이동" aria-label="홈">←</a>
+      <button id="openDrawerBtn" class="icon-btn" title="클라우드 문서함" aria-label="문서함">☰</button>
+      <div class="doc-title-wrap">
+        <input id="docTitleInput" class="doc-title" type="text" value="제목 없음" spellcheck="false" aria-label="문서 제목" />
+        <button id="formatToggleBtn" class="ext-pill" type="button" title="형식 전환 (.md / .txt)">.md</button>
+      </div>
+    </div>
+
+    <div class="bar-center">
+      <div id="viewModeGroup" class="segmented" role="tablist">
+        <button class="seg-btn active" data-mode="write" type="button">편집</button>
+        <button class="seg-btn" data-mode="split" type="button">분할</button>
+        <button class="seg-btn" data-mode="preview" type="button">미리보기</button>
+      </div>
+    </div>
+
+    <div class="bar-right">
+      <button id="openFileBtn" class="ghost-btn" type="button" title="로컬 파일 열기">열기</button>
+      <button id="saveCloudBtn" class="ghost-btn" type="button" title="클라우드 저장 (Ctrl+Shift+S)" hidden>클라우드 저장</button>
+      <button id="downloadBtn" class="ghost-btn" type="button" title="파일 저장 (Ctrl+S)">저장</button>
+      <button id="copyBtn" class="icon-btn" type="button" title="본문 복사">⧉</button>
+      <button id="zenBtn" class="icon-btn" type="button" title="집중 모드 (Alt+Z)">◎</button>
+      <button id="themeBtn" class="icon-btn" type="button" title="라이트 / 다크 테마 전환">◐</button>
+      <input id="hiddenFileInput" type="file" accept=".md,.markdown,.txt,text/plain,text/markdown" hidden />
+    </div>
+  </header>
+
+  <!-- 메인 캔버스 -->
+  <main id="workspace" class="workspace mode-write">
+    <section class="pane editor-pane">
+      <textarea
+        id="editorTextarea"
+        class="editor-textarea"
+        spellcheck="false"
+        placeholder="생각을 적기 시작하세요…&#10;&#10;• .md 또는 .txt 파일을 화면에 끌어다 놓아 바로 열 수 있습니다.&#10;• Ctrl+S 저장 · Ctrl+B 굵게 · Ctrl+I 기울임 · Alt+Z 집중 모드"
+      ></textarea>
+    </section>
+
+    <div class="pane-divider" aria-hidden="true"></div>
+
+    <section class="pane preview-pane">
+      <article id="previewArticle" class="markdown-body"></article>
+    </section>
+  </main>
+
+  <!-- 하단 정숙 상태바 -->
+  <footer id="statusbar" class="statusbar">
+    <div class="status-left">
+      <span id="saveIndicator" class="save-dot">로컬 자동 저장됨</span>
+    </div>
+    <div class="status-right">
+      <span id="statChars">0자 (공백제외 0)</span>
+      <span class="sep">·</span>
+      <span id="statWords">0단어</span>
+      <span class="sep">·</span>
+      <span id="statLines">1줄</span>
+      <span class="sep">·</span>
+      <span id="statRead">1분 미만</span>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="/editor.js" defer></script>
+</body>
+</html>

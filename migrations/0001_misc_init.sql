@@ -1,6 +1,4 @@
--- Cloudflare D1 Schema for Misc Cloud Sync
--- Optional: Create a D1 database in Cloudflare Dashboard and bind it to Pages as `MISC_DB`.
--- Note: The API also auto-creates these tables on first request, and falls back to `PLAYMCP_KV` if `MISC_DB` is not bound.
+-- Cloudflare D1 Schema for Misc Cloud Sync (misc-db / MISC_DB)
 
 CREATE TABLE IF NOT EXISTS music_play_history (
   client_key TEXT PRIMARY KEY,
@@ -27,3 +25,28 @@ CREATE TABLE IF NOT EXISTS misc_kv_docs (
   payload_json TEXT NOT NULL,
   updated_at_ms INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS misc_custom_lyrics (
+  song_key TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  artist TEXT NOT NULL,
+  is_custom INTEGER NOT NULL DEFAULT 1,
+  custom_label TEXT NOT NULL DEFAULT '',
+  sync_type TEXT NOT NULL DEFAULT 'linesync',
+  payload_json TEXT NOT NULL,
+  updated_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_misc_custom_lyrics_updated
+  ON misc_custom_lyrics (updated_at_ms DESC);
+
+CREATE TABLE IF NOT EXISTS misc_notes (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  format TEXT NOT NULL DEFAULT 'md',
+  content TEXT NOT NULL DEFAULT '',
+  updated_at_ms INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_misc_notes_updated
+  ON misc_notes (updated_at_ms DESC);

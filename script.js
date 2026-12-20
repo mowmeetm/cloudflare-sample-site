@@ -10,6 +10,7 @@ const els = {
   statBackend: document.getElementById("statBackend"),
   statBackendHint: document.getElementById("statBackendHint"),
   statHistoryCount: document.getElementById("statHistoryCount"),
+  statLyricsCount: document.getElementById("statLyricsCount"),
   statDdayCount: document.getElementById("statDdayCount"),
   statPhraseCount: document.getElementById("statPhraseCount"),
   serverOriginCode: document.getElementById("serverOriginCode"),
@@ -164,6 +165,7 @@ async function loadDashboard(syncKey) {
   els.statBackendHint.textContent =
     health.backend === "d1" ? "일 500만 읽기 · 10만 쓰기 무료" : "PLAYMCP_KV 공유 중 · D1 바인딩 시 자동 전환";
   els.statHistoryCount.textContent = String(health.counts?.musicHistory ?? 0);
+  if (els.statLyricsCount) els.statLyricsCount.textContent = String(health.counts?.customLyrics ?? 0);
   els.statDdayCount.textContent = String(health.counts?.ddays ?? 0);
   els.statPhraseCount.textContent = String(health.counts?.phrases ?? 0);
 
