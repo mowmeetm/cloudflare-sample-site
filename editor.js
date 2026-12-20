@@ -10,6 +10,7 @@ const els = {
   editor: document.getElementById("editorTextarea"),
   preview: document.getElementById("previewArticle"),
   openFileBtn: document.getElementById("openFileBtn"),
+  newFileBtn: document.getElementById("newFileBtn"),
   hiddenFileInput: document.getElementById("hiddenFileInput"),
   saveCloudBtn: document.getElementById("saveCloudBtn"),
   downloadBtn: document.getElementById("downloadBtn"),
@@ -34,7 +35,21 @@ const els = {
   vaultListBox: document.getElementById("vaultListBox"),
   vaultSearchInput: document.getElementById("vaultSearchInput"),
   vaultNotesList: document.getElementById("vaultNotesList"),
-  newNoteBtn: document.getElementById("newNoteBtn"),
+  newMdVaultBtn: document.getElementById("newMdVaultBtn"),
+  newTxtVaultBtn: document.getElementById("newTxtVaultBtn"),
+  createModalBackdrop: document.getElementById("createModalBackdrop"),
+  closeCreateModalBtn: document.getElementById("closeCreateModalBtn"),
+  createFormatGroup: document.getElementById("createFormatGroup"),
+  createFilenameInput: document.getElementById("createFilenameInput"),
+  createFilenameExt: document.getElementById("createFilenameExt"),
+  createTemplateGroup: document.getElementById("createTemplateGroup"),
+  createToDiskBtn: document.getElementById("createToDiskBtn"),
+  createInEditorBtn: document.getElementById("createInEditorBtn"),
+};
+
+let createDraft = {
+  format: "md",
+  template: "blank",
 };
 
 let state = {
@@ -357,6 +372,90 @@ async function openLocalFile() {
   els.hiddenFileInput.click();
 }
 
+function buildStarterContent(title, format, template) {
+  const today = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "short" });
+  if (template === "blank") return "";
+  if (format === "txt") {
+    if (template === "checklist") {
+      return `${title}\n${today}\n\n[ ] 할 일 1\n[ ] 할 일 2\n[ ] 할 일 3\n`;
+    }
+    return `${title}\n${today}\n--------------------------------\n\n`;
+  }
+  if (template === "checklist") {
+    return `# ${title}\n\n> ${today}\n\n- [ ] 첫 번째 항목\n- [ ] 두 번째 항목\n- [ ] 세 번째 항목\n`;
+  }
+  return `# ${title}\n\n> ${today}\n\n## 메모\n\n내용을 작성하세요.\n`;
+}
+
+function createFreshDocument({ title, format, template = "blank", fileHandle = null }) {
+  const fmt = format === "txt" ? "txt" : "md";
+  const cleanTitle = String(title || "").trim().replace(/\.(md|markdown|txt)$/i, "") || "제목 없음";
+  const starter = buildStarterContent(cleanTitle, fmt, template);
+  state.id = null;
+  state.fileHandle = fileHandle;
+  state.title = cleanTitle;
+  els.docTitleInput.value = cleanTitle;
+  els.editor.value = starter;
+  setFormat(fmt);
+  updateStats();
+  renderPreview();
+  scheduleLocalDraft();
+  els.editor.focus();
+  return { filename: `${cleanTitle}.${fmt}`, content: starter };
+}
+
+function openCreateModal(defaultFormat = state.format) {
+  createDraft.format = defaultFormat === "txt" ? "txt" : "md";
+  createDraft.template = "blank";
+  els.createFilenameInput.value = "";
+  updateCreateModalUi();
+  els.createModalBackdrop.hidden = false;
+  setTimeout(() => els.createFilenameInput.focus(), 20);
+}
+
+function closeCreateModal() {
+  els.createModalBackdrop.hidden = true;
+}
+
+function updateCreateModalUi() {
+  els.createFormatGroup.querySelectorAll(".fmt-card").forEach((card) => {
+    card.classList.toggle("active", card.dataset.fmt === createDraft.format);
+  });
+  els.createTemplateGroup.querySelectorAll(".tpl-pill").forEach((pill) => {
+    pill.classList.toggle("active", pill.dataset.tpl === createDraft.template);
+  });
+  els.createFilenameExt.textContent = `.${createDraft.format}`;
+}
+
+async function writeFileToDiskWithPicker(filename, format, content) {
+  const mime = format === "md" ? "text/markdown" : "text/plain";
+  const ext = format === "md" ? ".md" : ".txt";
+  const desc = format === "md" ? "Markdown 파일 (.md)" : "텍스트 파일 (.txt)";
+
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        types: [{ description: desc, accept: { [mime]: [ext] } }],
+      });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      return { saved: true, handle, name: handle.name || filename };
+    } catch (e) {
+      if (e?.name === "AbortError") return { saved: false, cancelled: true };
+    }
+  }
+
+  const blob = new Blob([content], { type: `${mime};charset=utf-8` });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  return { saved: true, handle: null, name: filename };
+}
+
 async function saveLocalFile() {
   const title = (els.docTitleInput.value.trim() || "untitled").replace(/[\\/:*?"<>|]/g, "_");
   const filename = `${title}.${state.format}`;
@@ -373,14 +472,21 @@ async function saveLocalFile() {
     } catch {}
   }
 
-  const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(a.href);
-  els.saveIndicator.textContent = `${filename} 다운로드됨`;
-  showToast(`${filename} 다운로드 완료`);
+  const res = await writeFileToDiskWithPicker(filename, state.format, content);
+  if (res.cancelled) return;
+  if (res.handle) {
+    state.fileHandle = res.handle;
+    const cleanTitle = res.name.replace(/\.(md|markdown|txt)$/i, "");
+    if (cleanTitle) {
+      state.title = cleanTitle;
+      els.docTitleInput.value = cleanTitle;
+    }
+    els.saveIndicator.textContent = `${res.name} 저장 완료`;
+    showToast(`${res.name} 파일로 저장했습니다`);
+  } else {
+    els.saveIndicator.textContent = `${res.name} 다운로드됨`;
+    showToast(`${res.name} 파일 생성 완료`);
+  }
 }
 
 /* ===========================
@@ -523,13 +629,20 @@ document.addEventListener("keydown", (e) => {
   } else if (mod && e.key.toLowerCase() === "k" && state.format === "md") {
     e.preventDefault();
     wrapSelection("[", "](https://)");
+  } else if (e.altKey && e.key.toLowerCase() === "n") {
+    e.preventDefault();
+    openCreateModal(state.format);
   } else if (e.altKey && e.key.toLowerCase() === "z") {
     e.preventDefault();
     document.body.classList.toggle("zen");
     els.zenBtn.classList.toggle("active", document.body.classList.contains("zen"));
-  } else if (e.key === "Escape" && document.body.classList.contains("zen")) {
-    document.body.classList.remove("zen");
-    els.zenBtn.classList.remove("active");
+  } else if (e.key === "Escape") {
+    if (!els.createModalBackdrop.hidden) {
+      closeCreateModal();
+    } else if (document.body.classList.contains("zen")) {
+      document.body.classList.remove("zen");
+      els.zenBtn.classList.remove("active");
+    }
   }
 });
 
@@ -555,6 +668,61 @@ els.formatToggleBtn.addEventListener("click", () => {
 els.viewModeGroup.addEventListener("click", (e) => {
   const btn = e.target.closest(".seg-btn");
   if (btn?.dataset.mode) setViewMode(btn.dataset.mode);
+});
+
+els.newFileBtn.addEventListener("click", () => openCreateModal(state.format));
+els.closeCreateModalBtn.addEventListener("click", closeCreateModal);
+els.createModalBackdrop.addEventListener("click", (e) => {
+  if (e.target === els.createModalBackdrop) closeCreateModal();
+});
+els.createFormatGroup.addEventListener("click", (e) => {
+  const card = e.target.closest(".fmt-card");
+  if (!card?.dataset.fmt) return;
+  createDraft.format = card.dataset.fmt;
+  updateCreateModalUi();
+});
+els.createTemplateGroup.addEventListener("click", (e) => {
+  const pill = e.target.closest(".tpl-pill");
+  if (!pill?.dataset.tpl) return;
+  createDraft.template = pill.dataset.tpl;
+  updateCreateModalUi();
+});
+els.createFilenameInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    els.createInEditorBtn.click();
+  }
+});
+els.createInEditorBtn.addEventListener("click", () => {
+  const rawName = els.createFilenameInput.value.trim() || "제목 없음";
+  const created = createFreshDocument({
+    title: rawName,
+    format: createDraft.format,
+    template: createDraft.template,
+  });
+  closeCreateModal();
+  showToast(`${created.filename} 문서를 생성했습니다`);
+});
+els.createToDiskBtn.addEventListener("click", async () => {
+  const rawName = (els.createFilenameInput.value.trim() || "untitled").replace(/[\\/:*?"<>|]/g, "_");
+  const cleanTitle = rawName.replace(/\.(md|markdown|txt)$/i, "") || "untitled";
+  const fmt = createDraft.format;
+  const filename = `${cleanTitle}.${fmt}`;
+  const content = buildStarterContent(cleanTitle, fmt, createDraft.template);
+  const res = await writeFileToDiskWithPicker(filename, fmt, content);
+  if (res.cancelled) return;
+  createFreshDocument({
+    title: res.name.replace(/\.(md|markdown|txt)$/i, "") || cleanTitle,
+    format: fmt,
+    template: createDraft.template,
+    fileHandle: res.handle || null,
+  });
+  els.editor.value = content;
+  updateStats();
+  renderPreview();
+  closeCreateModal();
+  els.saveIndicator.textContent = `${res.name} 생성 완료`;
+  showToast(`${res.name} 파일을 PC에 생성했습니다`);
 });
 
 els.openFileBtn.addEventListener("click", openLocalFile);
@@ -630,16 +798,13 @@ els.vaultAuthForm.addEventListener("submit", async (e) => {
 
 els.vaultSearchInput.addEventListener("input", renderVaultNotes);
 
-els.newNoteBtn.addEventListener("click", () => {
-  state.id = null;
-  state.fileHandle = null;
-  els.docTitleInput.value = "제목 없음";
-  els.editor.value = "";
-  setFormat("md");
-  updateStats();
-  renderPreview();
+els.newMdVaultBtn.addEventListener("click", () => {
   closeDrawer();
-  els.editor.focus();
+  openCreateModal("md");
+});
+els.newTxtVaultBtn.addEventListener("click", () => {
+  closeDrawer();
+  openCreateModal("txt");
 });
 
 els.vaultNotesList.addEventListener("click", async (e) => {

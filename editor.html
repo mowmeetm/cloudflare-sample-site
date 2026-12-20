@@ -30,11 +30,65 @@
     <div id="vaultListBox" class="vault-list-box" hidden>
       <div class="vault-actions">
         <input id="vaultSearchInput" type="search" placeholder="문서 검색…" />
-        <button id="newNoteBtn" class="btn-solid" type="button">+ 새 문서</button>
+      </div>
+      <div class="vault-create-row">
+        <button id="newMdVaultBtn" class="btn-tonal-sm" type="button">+ 새 .md</button>
+        <button id="newTxtVaultBtn" class="btn-tonal-sm" type="button">+ 새 .txt</button>
       </div>
       <div id="vaultNotesList" class="vault-notes"></div>
     </div>
   </aside>
+
+  <!-- 새 파일 생성 모달 -->
+  <div id="createModalBackdrop" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+      <div class="modal-head">
+        <div>
+          <h2 id="createModalTitle">새 파일 만들기</h2>
+          <p class="modal-sub">.md 또는 .txt 문서를 즉시 생성합니다</p>
+        </div>
+        <button id="closeCreateModalBtn" class="icon-btn" type="button" aria-label="닫기">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="field-group">
+          <label class="field-label">파일 형식</label>
+          <div id="createFormatGroup" class="format-picker">
+            <button type="button" class="fmt-card active" data-fmt="md">
+              <span class="fmt-ext">.md</span>
+              <span class="fmt-desc">Markdown · 실시간 미리보기</span>
+            </button>
+            <button type="button" class="fmt-card" data-fmt="txt">
+              <span class="fmt-ext">.txt</span>
+              <span class="fmt-desc">Plain Text · 순수 텍스트</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="createFilenameInput">파일 이름</label>
+          <div class="filename-field">
+            <input id="createFilenameInput" type="text" placeholder="예: 메모, 회의록, README" spellcheck="false" autocomplete="off" />
+            <span id="createFilenameExt" class="filename-ext">.md</span>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label">시작 템플릿</label>
+          <div id="createTemplateGroup" class="template-pills">
+            <button type="button" class="tpl-pill active" data-tpl="blank">빈 파일</button>
+            <button type="button" class="tpl-pill" data-tpl="note">문서 메모</button>
+            <button type="button" class="tpl-pill" data-tpl="checklist">체크리스트</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="createToDiskBtn" class="btn-tonal" type="button">PC에 파일 생성</button>
+        <button id="createInEditorBtn" class="btn-solid" type="button">바로 생성 후 편집</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 드래그 앤 드롭 오버레이 -->
   <div id="dropOverlay" class="drop-overlay" hidden>
@@ -64,9 +118,10 @@
     </div>
 
     <div class="bar-right">
+      <button id="newFileBtn" class="pill-new-btn" type="button" title="새 .md / .txt 파일 생성 (Alt+N)">+ 새 파일</button>
       <button id="openFileBtn" class="ghost-btn" type="button" title="로컬 파일 열기">열기</button>
       <button id="saveCloudBtn" class="ghost-btn" type="button" title="클라우드 저장 (Ctrl+Shift+S)" hidden>클라우드 저장</button>
-      <button id="downloadBtn" class="ghost-btn" type="button" title="파일 저장 (Ctrl+S)">저장</button>
+      <button id="downloadBtn" class="ghost-btn" type="button" title="PC 파일로 저장 (Ctrl+S)">저장</button>
       <button id="copyBtn" class="icon-btn" type="button" title="본문 복사">⧉</button>
       <button id="zenBtn" class="icon-btn" type="button" title="집중 모드 (Alt+Z)">◎</button>
       <button id="themeBtn" class="icon-btn" type="button" title="라이트 / 다크 테마 전환">◐</button>
