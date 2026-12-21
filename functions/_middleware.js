@@ -478,7 +478,7 @@ async function handleUnifiedMcpSetup(request, env, origin) {
     try {
       const calRes = await googleCalendarApiFetch(env, "/users/me/calendarList?maxResults=50");
       const count = Array.isArray(calRes?.items) ? calRes.items.length : 0;
-      calDiag = `Calendar REST v3: <strong>정상 (${count}개 캘린더 · 7개 도구)</strong>`;
+      calDiag = `Calendar REST v3: <strong>정상 (${count}개 캘린더 · 6개 도구)</strong>`;
     } catch (e) {
       calDiag = `Calendar REST v3: <strong style="color:#ff9ea6">미승인/오류</strong> (${escapeHtml((e?.message || "").slice(0, 160))})`;
     }
@@ -535,7 +535,7 @@ async function handleUnifiedMcpSetup(request, env, origin) {
         <code id="mcpUrlText">${escapeHtml(mcpUrl)}</code>
         <button type="button" class="copy-btn" onclick="navigator.clipboard.writeText('${escapeHtml(mcpUrl)}').then(()=>{this.textContent='복사됨'})">복사</button>
       </div>
-      <p class="meta" style="margin:8px 0 0">접두사 체계: <code>kakao_*</code> (카카오) · <code>task_*</code> (Tasks MCP/REST 10개) · <code>cal_*</code> (Calendar REST v3 7개)</p>
+      <p class="meta" style="margin:8px 0 0">접두사 체계: <code>kakao_*</code> (카카오) · <code>task_*</code> (Tasks MCP/REST 10개) · <code>cal_*</code> (Calendar REST v3 6개)</p>
     </div>
 
     <hr class="sep" />
@@ -1558,17 +1558,6 @@ const REMINDER_ITEM_SCHEMA = {
 
 const CAL_TOOLS = [
   {
-    name: "cal_list_get",
-    description:
-      "[Google Calendar] 내 모든 캘린더 목록과 각 캘린더의 기본 알림(defaultReminders), 이메일 알림 설정(notificationSettings), 색상, 시간대 정보를 조회합니다.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        showHidden: { type: "boolean", description: "숨겨진 캘린더 포함 여부 (기본 false)" },
-      },
-    },
-  },
-  {
     name: "cal_default_reminders_set",
     description:
       "[Google Calendar] 특정 캘린더의 기본 알림 규칙(defaultReminders) 및 이메일 알림 설정(notificationSettings)을 수정·해제합니다. 빈 배열([]) 전달 시 기본 알림을 모두 끕니다. (제미나이 공식 커넥터 미지원)",
@@ -1914,29 +1903,6 @@ async function resolveEventId(env, calId, { eventId, eventSummary, timeMin, time
 
 async function executeGoogleCalendarTool(env, name, args = {}) {
   switch (name) {
-    case "cal_list_get": {
-      const q = new URLSearchParams({
-        maxResults: "250",
-        showHidden: String(args.showHidden ?? false),
-      });
-      const data = await googleCalendarApiFetch(env, `/users/me/calendarList?${q.toString()}`);
-      const items = (data?.items || []).map((c) => ({
-        id: c.id,
-        summary: c.summaryOverride || c.summary,
-        originalSummary: c.summary,
-        primary: !!c.primary,
-        accessRole: c.accessRole,
-        timeZone: c.timeZone,
-        colorId: c.colorId,
-        backgroundColor: c.backgroundColor,
-        hidden: !!c.hidden,
-        selected: !!c.selected,
-        defaultReminders: c.defaultReminders || [],
-        notificationSettings: c.notificationSettings || null,
-      }));
-      return { count: items.length, calendars: items };
-    }
-
     case "cal_default_reminders_set": {
       const calId = await resolveCalendarId(env, args);
       const payload = {
