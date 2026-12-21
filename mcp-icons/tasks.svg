@@ -1,4 +1,106 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <circle cx="64" cy="64" r="58" fill="#1A73E8"/>
-  <path d="M36 66l20 20 38-42" fill="none" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="headGrad" x1="25%" y1="15%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="68%" stop-color="#F6EFF8"/>
+      <stop offset="100%" stop-color="#D7C7E0"/>
+    </linearGradient>
+    <radialGradient id="muzzleGrad" cx="25%" cy="62%" r="60%">
+      <stop offset="0%" stop-color="#7C3EA8"/>
+      <stop offset="55%" stop-color="#B084D1"/>
+      <stop offset="100%" stop-color="#F6EFF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pinkMane" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#FF65B3"/>
+      <stop offset="55%" stop-color="#E72B86"/>
+      <stop offset="100%" stop-color="#A8135D"/>
+    </linearGradient>
+    <linearGradient id="greenMane" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#6DD024"/>
+      <stop offset="60%" stop-color="#3F9E14"/>
+      <stop offset="100%" stop-color="#22680B"/>
+    </linearGradient>
+    <linearGradient id="cloverGrad" x1="20%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#8FE234"/>
+      <stop offset="55%" stop-color="#48A817"/>
+      <stop offset="100%" stop-color="#256E0A"/>
+    </linearGradient>
+    <clipPath id="hornClip">
+      <path d="M113 20 C108 16 105 22 108 31 L154 134 C168 140 190 130 198 115 L125 24 C121 19 116 21 113 20 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Back Pink Mane Curls -->
+  <path d="M278 68 C338 56 376 80 356 122 C398 116 446 154 434 214 C476 232 486 300 444 342 C480 390 482 464 432 476 C384 486 350 454 346 418 C326 422 308 394 316 354 L268 232 Z" fill="url(#pinkMane)"/>
+
+  <!-- Forelock Pink Curl (behind horn) -->
+  <path d="M156 106 C106 94 74 128 84 164 C92 190 122 196 142 180 C128 176 124 158 136 146 C148 136 168 138 184 148 Z" fill="url(#pinkMane)"/>
+
+  <!-- Green Mane Streak -->
+  <path d="M276 122 C336 138 368 198 348 258 C384 294 374 368 320 392 C340 352 342 308 314 274 C324 226 310 174 268 150 Z" fill="url(#greenMane)"/>
+  <path d="M402 252 C432 290 456 358 430 434 C412 454 388 450 384 426 C404 382 406 318 378 274 Z" fill="url(#greenMane)"/>
+
+  <!-- Pink Mane Highlight Curls -->
+  <path d="M286 92 C328 84 352 104 338 134 C382 138 416 172 402 224 C446 250 448 314 406 346 C388 320 384 280 354 252 C372 204 354 146 286 120 Z" fill="#FF68B6" opacity="0.45"/>
+  <path d="M366 316 C394 344 402 414 380 454 C362 452 350 432 352 404 C356 376 352 346 338 324 Z" fill="#E82E89"/>
+
+  <!-- Unicorn Head & Neck -->
+  <path d="M236 32 C248 28 268 58 276 96 C284 134 282 178 296 226 C318 298 368 386 416 482 C348 502 256 502 194 484 C202 428 214 372 220 330 C186 336 146 340 116 354 C84 370 46 368 32 340 C22 318 30 282 54 256 C86 222 114 176 148 142 C176 114 202 98 214 82 C222 54 226 36 236 32 Z" fill="url(#headGrad)"/>
+
+  <!-- Soft Inner Ear -->
+  <path d="M242 54 C252 68 258 98 256 126 C244 124 234 114 232 94 C232 76 236 62 242 54 Z" fill="#E5D6EA"/>
+
+  <!-- Purple Muzzle Tint -->
+  <path d="M220 330 C186 336 146 340 116 354 C84 370 46 368 32 340 C22 318 30 282 54 256 C82 226 106 196 130 168 L178 242 Z" fill="url(#muzzleGrad)"/>
+
+  <!-- Nostril & Smile -->
+  <ellipse cx="64" cy="306" rx="11" ry="6" transform="rotate(-38 64 306)" fill="#4D2170"/>
+  <path d="M56 348 C76 344 96 334 112 322" fill="none" stroke="#4D2170" stroke-width="7" stroke-linecap="round"/>
+
+  <!-- Glossy Eye -->
+  <ellipse cx="196" cy="224" rx="19" ry="24" fill="#1F082A"/>
+  <ellipse cx="190" cy="214" rx="6" ry="8" fill="#FFFFFF" opacity="0.9"/>
+  <circle cx="204" cy="233" r="3" fill="#B996D8" opacity="0.6"/>
+
+  <!-- Cheek Clover Tattoo -->
+  <g transform="translate(242 272) scale(0.46)" opacity="0.72">
+    <path d="M0 -4 C-14 -36 -30 -44 -20 -58 C-10 -70 10 -70 20 -58 C30 -44 14 -36 0 -4 Z" fill="#7AB35D"/>
+    <path d="M0 -4 C-14 -36 -30 -44 -20 -58 C-10 -70 10 -70 20 -58 C30 -44 14 -36 0 -4 Z" transform="rotate(120 0 -4)" fill="#7AB35D"/>
+    <path d="M0 -4 C-14 -36 -30 -44 -20 -58 C-10 -70 10 -70 20 -58 C30 -44 14 -36 0 -4 Z" transform="rotate(240 0 -4)" fill="#7AB35D"/>
+    <path d="M0 -2 C2 18 -6 34 -18 42" fill="none" stroke="#7AB35D" stroke-width="7" stroke-linecap="round"/>
+  </g>
+
+  <!-- Rainbow Striped Horn -->
+  <g clip-path="url(#hornClip)">
+    <rect x="90" y="10" width="125" height="36" transform="rotate(-26 150 75)" fill="#00A8FF"/>
+    <rect x="90" y="44" width="125" height="32" transform="rotate(-26 150 75)" fill="#0E8DA1"/>
+    <rect x="90" y="74" width="125" height="32" transform="rotate(-26 150 75)" fill="#9CE51E"/>
+    <rect x="90" y="104" width="125" height="46" transform="rotate(-26 150 75)" fill="#FFE600"/>
+    <path d="M114 25 L164 128" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.35"/>
+  </g>
+
+  <!-- Forehead Shamrock (large) -->
+  <g transform="translate(202 138) rotate(-8)">
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" fill="url(#cloverGrad)"/>
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" transform="rotate(115)" fill="url(#cloverGrad)"/>
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" transform="rotate(242)" fill="url(#cloverGrad)"/>
+    <path d="M2 4 C6 24 14 42 26 52" fill="none" stroke="#2D7E0F" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="0" cy="0" r="5" fill="#23640A"/>
+  </g>
+
+  <!-- Upper Mane Shamrock -->
+  <g transform="translate(360 180) rotate(12) scale(0.72)">
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" fill="url(#cloverGrad)"/>
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" transform="rotate(118)" fill="url(#cloverGrad)"/>
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" transform="rotate(240)" fill="url(#cloverGrad)"/>
+    <path d="M0 4 C-4 24 -14 38 -24 46" fill="none" stroke="#2D7E0F" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <!-- Lower Mane Shamrock -->
+  <g transform="translate(388 346) rotate(-18) scale(0.68)">
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" fill="url(#cloverGrad)"/>
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" transform="rotate(118)" fill="url(#cloverGrad)"/>
+    <path d="M0 0 C-24 -26 -38 -52 -16 -64 C-4 -70 6 -58 0 -46 C-6 -58 4 -70 16 -64 C38 -52 24 -26 0 0 Z" transform="rotate(240)" fill="url(#cloverGrad)"/>
+    <path d="M2 4 C8 22 18 36 28 42" fill="none" stroke="#2D7E0F" stroke-width="6" stroke-linecap="round"/>
+  </g>
 </svg>

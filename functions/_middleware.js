@@ -5,11 +5,19 @@ const PLAYMCP_CLIENT_ID = "HElMUWdVoroTsrXxezeTSemg8gXzzCKWARb5MJux8gY";
 const KV_TOKEN_KEY = "playmcp:tokens";
 
 const GTASKS_API_BASE = "https://tasks.googleapis.com/tasks/v1";
+const GTASKS_MCP_URL = "https://tasksmcp.googleapis.com/mcp/v1";
+const GTASKS_MCP_SELF_URL = "https://tasksmcp.googleapis.com/mcp/v1self";
+const GCAL_API_BASE = "https://www.googleapis.com/calendar/v3";
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
-const GTASKS_SCOPE = "https://www.googleapis.com/auth/tasks";
+const GOOGLE_OAUTH_SCOPE = [
+  "https://www.googleapis.com/auth/tasks",
+  "https://www.googleapis.com/auth/calendar",
+].join(" ");
 const KV_GTASKS_CLIENT_KEY = "gtasks:oauth_client";
 const KV_GTASKS_TOKEN_KEY = "gtasks:tokens";
+const KV_GTASKS_MCP_CACHE_KEY = "gtasks:mcp_tools_cache";
+const GTASKS_MCP_CACHE_TTL_SEC = 300;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -79,7 +87,7 @@ export async function onRequest(context) {
     ) {
       return jsonResponse({
         issuer: origin,
-        logo_uri: `${origin}/favicon.png`,
+        logo_uri: `${origin}/favicon.svg`,
         authorization_endpoint: `${origin}/oauth/authorize`,
         token_endpoint: `${origin}/oauth/token`,
         registration_endpoint: `${origin}/oauth/register`,
@@ -476,7 +484,7 @@ async function handleMcpProxy(request, env, origin) {
   let isArrayBody = false;
   let isInitialize = false;
   let isToolsList = false;
-  let localTasksCalls = [];
+  let localGoogleCalls = [];
   let upstreamMessages = null;
 
   if (bodyBuffer && request.method === "POST") {
@@ -486,26 +494,28 @@ async function handleMcpProxy(request, env, origin) {
       const list = isArrayBody ? parsedBody : [parsedBody];
       isInitialize = list.some((m) => m && m.method === "initialize");
       isToolsList = list.some((m) => m && m.method === "tools/list");
-      const taskNames = new Set(GTASKS_TOOLS.map((t) => t.name));
-      localTasksCalls = list.filter(
-        (m) => m && m.method === "tools/call" && taskNames.has(m.params?.name)
-      );
-      if (localTasksCalls.length > 0) {
-        upstreamMessages = list.filter(
-          (m) => !(m && m.method === "tools/call" && taskNames.has(m.params?.name))
+      const hasToolCalls = list.some((m) => m && m.method === "tools/call");
+      if (hasToolCalls) {
+        const googleToolNames = await getCombinedGoogleToolNameSet(env);
+        localGoogleCalls = list.filter(
+          (m) => m && m.method === "tools/call" && googleToolNames.has(m.params?.name)
         );
+        if (localGoogleCalls.length > 0) {
+          upstreamMessages = list.filter(
+            (m) => !(m && m.method === "tools/call" && googleToolNames.has(m.params?.name))
+          );
+        }
       }
     } catch {}
   }
 
-  const runLocalTaskCalls = async (calls) => {
+  const runLocalGoogleCalls = async (calls) => {
     const results = [];
     for (const msg of calls) {
       const isNotification = msg.id === undefined || msg.id === null;
       let result;
       try {
-        const data = await executeGoogleTasksTool(env, msg.params?.name, msg.params?.arguments || {});
-        result = { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+        result = await executeGoogleTool(env, msg.params?.name, msg.params?.arguments || {});
       } catch (toolErr) {
         result = {
           isError: true,
@@ -519,8 +529,8 @@ async function handleMcpProxy(request, env, origin) {
     return results;
   };
 
-  if (localTasksCalls.length > 0 && upstreamMessages && upstreamMessages.length === 0) {
-    const localResponses = await runLocalTaskCalls(localTasksCalls);
+  if (localGoogleCalls.length > 0 && upstreamMessages && upstreamMessages.length === 0) {
+    const localResponses = await runLocalGoogleCalls(localGoogleCalls);
     if (localResponses.length === 0) {
       return new Response(null, { status: 202, headers: CORS_HEADERS });
     }
@@ -544,7 +554,7 @@ async function handleMcpProxy(request, env, origin) {
   }
 
   const forwardBody =
-    localTasksCalls.length > 0 && upstreamMessages
+    localGoogleCalls.length > 0 && upstreamMessages
       ? new TextEncoder().encode(JSON.stringify(upstreamMessages))
       : bodyBuffer;
 
@@ -562,26 +572,28 @@ async function handleMcpProxy(request, env, origin) {
     outHeaders.set(k, v);
   }
 
-  if ((isInitialize || isToolsList || localTasksCalls.length > 0) && upstream.ok) {
+  if ((isInitialize || isToolsList || localGoogleCalls.length > 0) && upstream.ok) {
     const ct = upstream.headers.get("content-type") || "";
     const text = await upstream.text();
 
     let patched = text;
     if (isInitialize) {
-      const kakaoIcons = [
+      const mergedIcons = [
+        { src: `${origin}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
         { src: `${origin}/mcp-icons/kakao.png`, mimeType: "image/png", sizes: ["128x128"] },
         { src: `${origin}/mcp-icons/kakao.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
       ];
       patched = patchInitializeIcons(patched, ct, {
-        title: "Kakao PlayMCP & Google Tasks",
-        icons: kakaoIcons,
+        title: "Yuniku (Kakao PlayMCP · Google Tasks & Calendar)",
+        icons: mergedIcons,
       });
     }
     if (isToolsList) {
-      patched = patchToolsList(patched, ct, GTASKS_TOOLS);
+      const googleTools = await getCombinedGoogleTools(env, { forceRefreshMcp: true });
+      patched = patchToolsList(patched, ct, googleTools);
     }
-    if (localTasksCalls.length > 0) {
-      const localResponses = await runLocalTaskCalls(localTasksCalls);
+    if (localGoogleCalls.length > 0) {
+      const localResponses = await runLocalGoogleCalls(localGoogleCalls);
       patched = appendLocalResponses(patched, ct, localResponses);
     }
 
@@ -722,9 +734,9 @@ async function refreshPlayMcpToken(tokens, env) {
   }
 }
 
-/* ===========================
-   Google Tasks MCP (/tasks-mcp)
-   =========================== */
+/* =====================================================================
+   Google Tasks (Official MCP + REST Delete) & Calendar REST API Bridge
+   ===================================================================== */
 
 async function getGoogleOAuthClient(env) {
   if (env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) {
@@ -754,7 +766,7 @@ async function handleTasksSetup(request, env, origin) {
     } else if (!env.PLAYMCP_KV) {
       messageHtml = "<p class='err'>Cloudflare KV 바인딩 <code>PLAYMCP_KV</code>가 설정되지 않았습니다.</p>";
     } else {
-      let existing = await getGoogleOAuthClient(env);
+      const existing = await getGoogleOAuthClient(env);
       const finalClientId = clientId || existing?.client_id || "";
       const finalClientSecret = clientSecret || existing?.client_secret || "";
 
@@ -765,6 +777,7 @@ async function handleTasksSetup(request, env, origin) {
           KV_GTASKS_CLIENT_KEY,
           JSON.stringify({ client_id: finalClientId, client_secret: finalClientSecret })
         );
+        await env.PLAYMCP_KV.delete(KV_GTASKS_MCP_CACHE_KEY).catch(() => {});
 
         const state = `gt_${crypto.randomUUID().replace(/-/g, "")}`;
         await env.PLAYMCP_KV.put(`gtasks:state:${state}`, "1", { expirationTtl: 600 });
@@ -773,8 +786,9 @@ async function handleTasksSetup(request, env, origin) {
         authUrl.searchParams.set("client_id", finalClientId);
         authUrl.searchParams.set("redirect_uri", callbackUrl);
         authUrl.searchParams.set("response_type", "code");
-        authUrl.searchParams.set("scope", GTASKS_SCOPE);
+        authUrl.searchParams.set("scope", GOOGLE_OAUTH_SCOPE);
         authUrl.searchParams.set("access_type", "offline");
+        authUrl.searchParams.set("include_granted_scopes", "true");
         authUrl.searchParams.set("prompt", "consent");
         authUrl.searchParams.set("state", state);
 
@@ -788,17 +802,36 @@ async function handleTasksSetup(request, env, origin) {
     ? await env.PLAYMCP_KV.get(KV_GTASKS_TOKEN_KEY, "json").catch(() => null)
     : null;
 
+  let diagHtml = "";
+  if (savedTokens?.access_token) {
+    const mcpState = await discoverOfficialTasksMcp(env, true);
+    let calDiag = "";
+    try {
+      const calRes = await googleCalendarApiFetch(env, "/users/me/calendarList?maxResults=50");
+      const count = Array.isArray(calRes?.items) ? calRes.items.length : 0;
+      calDiag = `Calendar REST API: <strong>정상 (${count}개 캘린더 · 기본 알림 제어 가능)</strong>`;
+    } catch (e) {
+      calDiag = `Calendar REST API: <strong style="color:#ff9ea6">미승인/오류</strong> (${escapeHtml((e?.message || "").slice(0, 180))})`;
+    }
+
+    const mcpDiag = mcpState.mcpActive
+      ? `공식 Tasks MCP (<code>${escapeHtml(mcpState.endpointUrl)}</code>): <strong>정상 (${mcpState.tools.length}개 도구 · 별표 지원)</strong>`
+      : `공식 Tasks MCP: <strong style="color:#ffd27d">REST 폴백 모드</strong> (${escapeHtml((mcpState.error || "연결 실패").slice(0, 180))})`;
+
+    diagHtml = `<p class='meta'>${mcpDiag}<br/>${calDiag}<br/>부여된 스코프: <code>${escapeHtml(savedTokens.scope || "알 수 없음 (재연결 권장)")}</code></p>`;
+  }
+
   const statusHtml = savedTokens?.access_token
-    ? `<p class='ok'>Google Tasks 연결 상태: <strong>연결됨</strong> (갱신 시각: ${escapeHtml(savedTokens.updated_at || "-")})<br/>Gemini MCP 서버 URL (카카오 통합): <code>${escapeHtml(origin)}/mcp</code><br/>Google Tasks 단독 URL: <code>${escapeHtml(origin)}/tasks-mcp</code></p>`
-    : `<p class='meta'>Google Tasks 연결 상태: <strong>미연결</strong></p>`;
+    ? `<p class='ok'>Google 연결 상태: <strong>연결됨</strong> (갱신 시각: ${escapeHtml(savedTokens.updated_at || "-")})<br/>Gemini MCP 서버 URL (카카오 통합): <code>${escapeHtml(origin)}/mcp</code><br/>Google Tasks &amp; Calendar 단독 URL: <code>${escapeHtml(origin)}/tasks-mcp</code></p>${diagHtml}`
+    : `<p class='meta'>Google 연결 상태: <strong>미연결</strong></p>`;
 
   const bodyHtml = `
     ${messageHtml}
     ${statusHtml}
     <ol class="steps">
-      <li><a href="https://console.cloud.google.com/apis/library/tasks.googleapis.com" target="_blank" rel="noreferrer">Google Cloud Console</a>에서 <strong>Google Tasks API</strong>를 사용 설정합니다.</li>
-      <li><strong>OAuth 클라이언트 (웹 애플리케이션)</strong>의 <strong>승인된 리디렉션 URI</strong>에 아래 주소를 추가합니다:<br/><code>${escapeHtml(callbackUrl)}</code></li>
-      <li>아래에 <code>ADMIN_PASSWORD</code>와 Google OAuth 클라이언트 ID·비밀번호를 입력하고 <strong>Google 계정으로 연결</strong>을 누르세요.</li>
+      <li><a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noreferrer">Google Cloud Console</a>에서 <strong>Google Tasks API</strong>, <strong>Google Tasks MCP</strong>(<code>tasksmcp.googleapis.com</code>), <strong>Google Calendar API</strong>를 사용 설정합니다.</li>
+      <li><strong>OAuth 클라이언트 (웹 애플리케이션)</strong>에서 <strong>AI 기반 에이전트에 이 클라이언트 사용</strong> 옵션을 켜고, 승인된 리디렉션 URI에 아래 주소를 추가합니다:<br/><code>${escapeHtml(callbackUrl)}</code></li>
+      <li>아래에 <code>ADMIN_PASSWORD</code>를 입력하고 <strong>Google 계정으로 연결/재인증</strong>을 눌러 <code>tasks</code> + <code>calendar</code> 권한을 승인하세요.</li>
     </ol>
     <form method="POST" action="/tasks-setup">
       <label>관리자 비밀번호 (ADMIN_PASSWORD)</label>
@@ -807,11 +840,11 @@ async function handleTasksSetup(request, env, origin) {
       <input type="text" name="client_id" ${savedClient?.client_id ? "" : "required"} placeholder="xxxx.apps.googleusercontent.com" />
       <label>Google OAuth 클라이언트 보안 비밀번호 ${savedClient?.client_secret ? "(이미 저장됨 - 변경 시에만 입력)" : ""}</label>
       <input type="password" name="client_secret" ${savedClient?.client_secret ? "" : "required"} placeholder="GOCSPX-..." />
-      <button type="submit">Google 계정으로 Tasks 연결하기</button>
+      <button type="submit">Google 계정으로 Tasks + Calendar 연결하기</button>
     </form>
   `;
 
-  return htmlResponse(renderPage("Google Tasks MCP 설정", bodyHtml));
+  return htmlResponse(renderPage("Yuniku Google Tasks & Calendar 설정", bodyHtml));
 }
 
 async function handleTasksOAuthCallback(url, env, origin) {
@@ -873,27 +906,29 @@ async function handleTasksOAuthCallback(url, env, origin) {
       ? new Date(Date.now() + Number(data.expires_in) * 1000).toISOString()
       : null,
     refresh_token: data.refresh_token || prev?.refresh_token || "",
+    scope: data.scope || prev?.scope || GOOGLE_OAUTH_SCOPE,
     updated_at: new Date().toISOString(),
   };
 
   await env.PLAYMCP_KV.put(KV_GTASKS_TOKEN_KEY, JSON.stringify(tokenRecord));
+  await env.PLAYMCP_KV.delete(KV_GTASKS_MCP_CACHE_KEY).catch(() => {});
 
   return htmlResponse(
     renderPage(
-      "Google Tasks 연결 완료!",
-      `<p class='ok'>Google Tasks 토큰이 안전하게 저장되었습니다!</p>
-       <p>이제 Gemini 웹의 <strong>MCP 서버에 연결</strong>에 아래 주소를 입력하세요:</p>
-       <p><code>${escapeHtml(origin)}/tasks-mcp</code></p>
-       <p class='meta'>(자동 등록이 지원되므로 클라이언트 ID/비밀번호는 비워두고 다음을 누르면 됩니다.)</p>`
+      "Google Tasks & Calendar 연결 완료!",
+      `<p class='ok'>Google OAuth 토큰(Tasks + Calendar)이 안전하게 저장되었습니다!</p>
+       <p>부여된 스코프: <code>${escapeHtml(tokenRecord.scope)}</code></p>
+       <p>상태 확인: <a href="/tasks-setup">/tasks-setup</a></p>
+       <p>통합 MCP URL: <code>${escapeHtml(origin)}/mcp</code><br/>Google 단독 MCP URL: <code>${escapeHtml(origin)}/tasks-mcp</code></p>`
     )
   );
 }
 
-async function getValidGoogleTasksToken(env, forceRefresh = false) {
+async function getValidGoogleToken(env, forceRefresh = false) {
   if (!env.PLAYMCP_KV) throw new Error("PLAYMCP_KV not bound");
   let tokens = await env.PLAYMCP_KV.get(KV_GTASKS_TOKEN_KEY, "json");
   if (!tokens?.access_token) {
-    throw new Error("Google Tasks가 연결되지 않았습니다. /tasks-setup 에서 먼저 Google 로그인을 완료하세요.");
+    throw new Error("Google 계정이 연결되지 않았습니다. /tasks-setup 에서 먼저 Google 로그인을 완료하세요.");
   }
 
   if ((forceRefresh || isExpiringSoon(tokens.access_expires_at)) && tokens.refresh_token) {
@@ -919,6 +954,7 @@ async function getValidGoogleTasksToken(env, forceRefresh = false) {
               ? new Date(Date.now() + Number(data.expires_in) * 1000).toISOString()
               : null,
             refresh_token: data.refresh_token || tokens.refresh_token,
+            scope: data.scope || tokens.scope || "",
             updated_at: new Date().toISOString(),
           };
           await env.PLAYMCP_KV.put(KV_GTASKS_TOKEN_KEY, JSON.stringify(tokens));
@@ -929,10 +965,10 @@ async function getValidGoogleTasksToken(env, forceRefresh = false) {
   return tokens.access_token;
 }
 
-async function googleTasksApiFetch(env, path, method = "GET", body = null) {
-  let token = await getValidGoogleTasksToken(env, false);
+async function googleRestApiFetch(env, baseUrl, path, method = "GET", body = null, label = "Google API") {
+  let token = await getValidGoogleToken(env, false);
   const doFetch = (tok) =>
-    fetch(`${GTASKS_API_BASE}${path}`, {
+    fetch(`${baseUrl}${path}`, {
       method,
       headers: {
         Authorization: `Bearer ${tok}`,
@@ -943,19 +979,268 @@ async function googleTasksApiFetch(env, path, method = "GET", body = null) {
 
   let res = await doFetch(token);
   if (res.status === 401) {
-    token = await getValidGoogleTasksToken(env, true);
+    token = await getValidGoogleToken(env, true);
     res = await doFetch(token);
   }
 
   if (res.status === 204) return { ok: true };
   const text = await res.text();
   if (!res.ok) {
-    throw new Error(`Google Tasks API 오류 (${res.status}): ${text.slice(0, 400)}`);
+    throw new Error(`${label} 오류 (${res.status}): ${text.slice(0, 500)}`);
   }
   return text ? JSON.parse(text) : { ok: true };
 }
 
-const GTASKS_TOOLS = [
+function googleTasksApiFetch(env, path, method = "GET", body = null) {
+  return googleRestApiFetch(env, GTASKS_API_BASE, path, method, body, "Google Tasks REST API");
+}
+
+function googleCalendarApiFetch(env, path, method = "GET", body = null) {
+  return googleRestApiFetch(env, GCAL_API_BASE, path, method, body, "Google Calendar API");
+}
+
+/* --- Official Google Tasks MCP Bridge (tasksmcp.googleapis.com) --- */
+
+async function sendGoogleMcpRpc(endpointUrl, token, payload, sessionId = null, env = {}) {
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": "2025-06-18",
+  };
+  if (sessionId) headers["Mcp-Session-Id"] = sessionId;
+  if (env.GOOGLE_CLOUD_PROJECT) headers["x-goog-user-project"] = env.GOOGLE_CLOUD_PROJECT;
+
+  return fetch(endpointUrl, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+}
+
+async function parseGoogleMcpResponse(res, expectedId) {
+  const ct = (res.headers.get("content-type") || "").toLowerCase();
+  const text = await res.text();
+  if (!res.ok) {
+    const err = new Error(`Google Tasks MCP HTTP ${res.status}: ${text.slice(0, 400)}`);
+    err.status = res.status;
+    throw err;
+  }
+  if (!text.trim()) return null;
+
+  let messages = [];
+  if (ct.includes("text/event-stream")) {
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.startsWith("data:")) continue;
+      const raw = line.slice(5).trim();
+      if (!raw || raw === "[DONE]") continue;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) messages.push(...parsed);
+        else messages.push(parsed);
+      } catch {}
+    }
+  } else {
+    const parsed = JSON.parse(text);
+    messages = Array.isArray(parsed) ? parsed : [parsed];
+  }
+
+  const match =
+    messages.find((m) => m && m.id === expectedId) ||
+    messages.find((m) => m && (m.result !== undefined || m.error !== undefined));
+  if (!match) {
+    throw new Error(`Google Tasks MCP 응답 파싱 실패: ${text.slice(0, 300)}`);
+  }
+  if (match.error) {
+    const err = new Error(
+      `Google Tasks MCP 오류 (${match.error.code}): ${match.error.message || JSON.stringify(match.error)}`
+    );
+    err.rpcCode = match.error.code;
+    throw err;
+  }
+  return match.result;
+}
+
+async function invokeOfficialTasksMcp(env, endpointUrl, rpcMethod, rpcParams = {}) {
+  const executeWithToken = async (token) => {
+    const initRes = await sendGoogleMcpRpc(
+      endpointUrl,
+      token,
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "yuniku-mcp-proxy", version: "2.0.0" },
+        },
+      },
+      null,
+      env
+    );
+    if (initRes.status === 401) {
+      const err = new Error("Unauthorized");
+      err.status = 401;
+      throw err;
+    }
+    const sessionId = initRes.headers.get("mcp-session-id") || null;
+    await parseGoogleMcpResponse(initRes, 1);
+
+    if (sessionId) {
+      await sendGoogleMcpRpc(
+        endpointUrl,
+        token,
+        { jsonrpc: "2.0", method: "notifications/initialized" },
+        sessionId,
+        env
+      ).catch(() => {});
+    }
+
+    const callRes = await sendGoogleMcpRpc(
+      endpointUrl,
+      token,
+      {
+        jsonrpc: "2.0",
+        id: 2,
+        method: rpcMethod,
+        params: rpcParams,
+      },
+      sessionId,
+      env
+    );
+    return await parseGoogleMcpResponse(callRes, 2);
+  };
+
+  let token = await getValidGoogleToken(env, false);
+  try {
+    return await executeWithToken(token);
+  } catch (err) {
+    if (err?.status === 401) {
+      token = await getValidGoogleToken(env, true);
+      return await executeWithToken(token);
+    }
+    throw err;
+  }
+}
+
+async function discoverOfficialTasksMcp(env, forceRefresh = false) {
+  if (!forceRefresh && env.PLAYMCP_KV) {
+    const cached = await env.PLAYMCP_KV.get(KV_GTASKS_MCP_CACHE_KEY, "json").catch(() => null);
+    if (cached && Array.isArray(cached.tools)) {
+      return cached;
+    }
+  }
+
+  const candidateUrls = env.GOOGLE_TASKS_MCP_URL
+    ? [env.GOOGLE_TASKS_MCP_URL]
+    : [GTASKS_MCP_URL, GTASKS_MCP_SELF_URL];
+
+  let lastError = "";
+  for (const endpointUrl of candidateUrls) {
+    try {
+      const tools = [];
+      let cursor = undefined;
+      for (let page = 0; page < 5; page++) {
+        const res = await invokeOfficialTasksMcp(
+          env,
+          endpointUrl,
+          "tools/list",
+          cursor ? { cursor } : {}
+        );
+        if (Array.isArray(res?.tools)) {
+          tools.push(...res.tools);
+        }
+        if (res?.nextCursor) {
+          cursor = res.nextCursor;
+        } else {
+          break;
+        }
+      }
+
+      if (tools.length > 0) {
+        const record = {
+          mcpActive: true,
+          endpointUrl,
+          tools,
+          error: "",
+          updatedAt: new Date().toISOString(),
+        };
+        if (env.PLAYMCP_KV) {
+          await env.PLAYMCP_KV.put(KV_GTASKS_MCP_CACHE_KEY, JSON.stringify(record), {
+            expirationTtl: GTASKS_MCP_CACHE_TTL_SEC,
+          });
+        }
+        return record;
+      }
+    } catch (err) {
+      lastError = err?.message || String(err);
+    }
+  }
+
+  const fallbackRecord = {
+    mcpActive: false,
+    endpointUrl: candidateUrls[0],
+    tools: [],
+    error: lastError || "공식 Google Tasks MCP에 연결하지 못했습니다.",
+    updatedAt: new Date().toISOString(),
+  };
+  if (env.PLAYMCP_KV) {
+    await env.PLAYMCP_KV.put(KV_GTASKS_MCP_CACHE_KEY, JSON.stringify(fallbackRecord), {
+      expirationTtl: 60,
+    });
+  }
+  return fallbackRecord;
+}
+
+/* --- Tool Definitions: Tasks REST Exclusive + Fallback + Calendar REST --- */
+
+const GTASKS_REST_EXCLUSIVE_TOOLS = [
+  {
+    name: "delete_task_list",
+    description:
+      "Google Tasks 할 일 목록을 영구 삭제합니다(REST API 전용 — 공식 Tasks MCP 미지원 기능). 공식 Tasks MCP 목록 ID는 REST API와 호환되지 않으므로 삭제할 목록 이름(taskListTitle)을 함께 전달하는 것을 권장합니다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskListTitle: {
+          type: "string",
+          description: "삭제할 할 일 목록 이름 (가장 안전함 — REST 목록 ID로 자동 매칭)",
+        },
+        taskListId: {
+          type: "string",
+          description: "삭제할 할 일 목록의 REST API ID (list_rest_task_lists에서 조회한 ID)",
+        },
+      },
+    },
+  },
+  {
+    name: "clear_completed_tasks",
+    description:
+      "특정 Google Tasks 목록의 완료된 할 일들을 모두 정리(숨김)합니다(REST API). 목록 이름(taskListTitle) 또는 REST ID(생략 시 @default)를 지정할 수 있습니다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskListTitle: {
+          type: "string",
+          description: "정리할 할 일 목록 이름 (선택)",
+        },
+        taskListId: {
+          type: "string",
+          description: "목록 REST ID (생략 시 @default)",
+        },
+      },
+    },
+  },
+  {
+    name: "list_rest_task_lists",
+    description:
+      "Google Tasks REST API 기준의 할 일 목록 ID와 이름을 조회합니다. delete_task_list 실행 전 정확한 REST ID 확인이 필요할 때 사용합니다.",
+    inputSchema: { type: "object", properties: {} },
+  },
+];
+
+const GTASKS_REST_FALLBACK_TOOLS = [
   {
     name: "list_task_lists",
     description: "사용자의 모든 Google Tasks 할 일 목록(Task Lists)을 조회합니다.",
@@ -980,15 +1265,6 @@ const GTASKS_TOOLS = [
         title: { type: "string", description: "새 목록 이름" },
       },
       required: ["taskListId", "title"],
-    },
-  },
-  {
-    name: "delete_task_list",
-    description: "Google Tasks 할 일 목록을 삭제합니다.",
-    inputSchema: {
-      type: "object",
-      properties: { taskListId: { type: "string", description: "삭제할 목록 ID" } },
-      required: ["taskListId"],
     },
   },
   {
@@ -1098,17 +1374,253 @@ const GTASKS_TOOLS = [
       required: ["taskId"],
     },
   },
+];
+
+const REMINDER_ITEM_SCHEMA = {
+  type: "object",
+  properties: {
+    method: {
+      type: "string",
+      enum: ["popup", "email"],
+      description: "알림 방식: popup(앱/푸시 알림) 또는 email(이메일 알림)",
+    },
+    minutes: {
+      type: "integer",
+      minimum: 0,
+      maximum: 40320,
+      description: "일정 시작 몇 분 전에 알릴지 (0 ~ 40320분, 최대 4주)",
+    },
+  },
+  required: ["method", "minutes"],
+};
+
+const GCAL_TOOLS = [
   {
-    name: "clear_completed_tasks",
-    description: "특정 목록의 완료된 할 일들을 모두 정리(숨김)합니다.",
+    name: "gcal_list_calendars",
+    description:
+      "사용자의 모든 Google 캘린더 목록과 각 캘린더별 현재 기본 알림(defaultReminders), 알림 설정(notificationSettings), 시간대 정보를 조회합니다.",
     inputSchema: {
       type: "object",
       properties: {
-        taskListId: { type: "string", description: "목록 ID (생략 시 @default)" },
+        showHidden: { type: "boolean", description: "숨겨진 캘린더 포함 여부 (기본 false)" },
       },
     },
   },
+  {
+    name: "gcal_set_calendar_default_reminders",
+    description:
+      "특정 Google 캘린더 자체의 기본 알림 규칙(defaultReminders)을 설정·변경·해제합니다. 새 일정을 만들 때 해당 캘린더에 자동 적용되는 기본 알림입니다. 빈 배열([])을 전달하면 해당 캘린더의 기본 알림을 모두 끕니다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        calendarId: {
+          type: "string",
+          description: "캘린더 ID (기본 캘린더는 'primary', 생략 시 calendarSummary로 검색하거나 primary 사용)",
+        },
+        calendarSummary: {
+          type: "string",
+          description: "캘린더 이름 (calendarId를 모를 때 이름으로 자동 검색)",
+        },
+        defaultReminders: {
+          type: "array",
+          maxItems: 5,
+          items: REMINDER_ITEM_SCHEMA,
+          description: "새 기본 알림 목록 (최대 5개, 빈 배열 []이면 기본 알림 없음)",
+        },
+        notificationSettings: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              type: {
+                type: "string",
+                enum: [
+                  "eventCreation",
+                  "eventChange",
+                  "eventCancellation",
+                  "eventResponse",
+                  "agenda",
+                ],
+              },
+              method: { type: "string", enum: ["email"] },
+            },
+            required: ["type", "method"],
+          },
+          description: "선택: 캘린더 이메일 알림 설정(일정 생성/변경/취소/응답/일간 일정)",
+        },
+      },
+      required: ["defaultReminders"],
+    },
+  },
+  {
+    name: "gcal_create_calendar",
+    description:
+      "새로운 보조 Google 캘린더를 생성하고, 필요 시 해당 캘린더의 기본 알림(defaultReminders)까지 한 번에 설정합니다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        summary: { type: "string", description: "새 캘린더 이름" },
+        description: { type: "string", description: "캘린더 설명" },
+        timeZone: { type: "string", description: "시간대 (기본 Asia/Seoul)" },
+        defaultReminders: {
+          type: "array",
+          maxItems: 5,
+          items: REMINDER_ITEM_SCHEMA,
+          description: "생성 직후 적용할 기본 알림 목록 (선택)",
+        },
+      },
+      required: ["summary"],
+    },
+  },
+  {
+    name: "gcal_list_events",
+    description:
+      "특정 Google 캘린더의 일정과 각 일정에 설정된 알림(reminders)을 조회합니다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        calendarId: { type: "string", description: "캘린더 ID (생략 시 primary)" },
+        calendarSummary: { type: "string", description: "캘린더 이름 (calendarId 대신 지정 가능)" },
+        timeMin: { type: "string", description: "조회 시작 시각 (RFC 3339, 예: 2026-12-21T00:00:00+09:00)" },
+        timeMax: { type: "string", description: "조회 종료 시각 (RFC 3339)" },
+        q: { type: "string", description: "검색어" },
+        maxResults: { type: "integer", minimum: 1, maximum: 250, description: "최대 조회 수 (기본 50)" },
+        singleEvents: { type: "boolean", description: "반복 일정 펼치기 여부 (기본 true)" },
+      },
+    },
+  },
+  {
+    name: "gcal_create_event",
+    description:
+      "특정 Google 캘린더에 일정을 생성하며, 개별 알림(reminders)이나 캘린더 기본 알림 사용 여부(useDefaultReminders)를 정밀하게 지정합니다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        calendarId: { type: "string", description: "캘린더 ID (생략 시 primary)" },
+        calendarSummary: { type: "string", description: "캘린더 이름 (calendarId 대신 지정 가능)" },
+        summary: { type: "string", description: "일정 제목" },
+        description: { type: "string", description: "일정 설명" },
+        location: { type: "string", description: "장소" },
+        start: { type: "string", description: "시작 시각 (RFC 3339 또는 종일 일정 YYYY-MM-DD)" },
+        end: { type: "string", description: "종료 시각 (RFC 3339 또는 종일 일정 YYYY-MM-DD)" },
+        timeZone: { type: "string", description: "시간대 (기본 Asia/Seoul)" },
+        useDefaultReminders: {
+          type: "boolean",
+          description: "캘린더 기본 알림 사용 여부 (reminders 지정 시 자동으로 false 처리)",
+        },
+        reminders: {
+          type: "array",
+          maxItems: 5,
+          items: REMINDER_ITEM_SCHEMA,
+          description: "개별 알림 덮어쓰기 목록 (최대 5개, 빈 배열 [] + useDefaultReminders:false면 알림 없음)",
+        },
+        recurrence: {
+          type: "array",
+          items: { type: "string" },
+          description: "반복 규칙 배열 (예: ['RRULE:FREQ=WEEKLY;BYDAY=MO,WE'])",
+        },
+        attendees: {
+          type: "array",
+          items: { type: "string" },
+          description: "참석자 이메일 목록",
+        },
+      },
+      required: ["summary", "start", "end"],
+    },
+  },
+  {
+    name: "gcal_update_event",
+    description:
+      "기존 Google 캘린더 일정의 제목·시간·장소·설명 또는 개별 알림(reminders / useDefaultReminders)을 수정합니다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        calendarId: { type: "string", description: "캘린더 ID (생략 시 primary)" },
+        calendarSummary: { type: "string", description: "캘린더 이름 (calendarId 대신 지정 가능)" },
+        eventId: { type: "string", description: "수정할 일정 ID" },
+        summary: { type: "string", description: "새 제목" },
+        description: { type: "string", description: "새 설명" },
+        location: { type: "string", description: "새 장소" },
+        start: { type: "string", description: "새 시작 시각 (RFC 3339 또는 YYYY-MM-DD)" },
+        end: { type: "string", description: "새 종료 시각 (RFC 3339 또는 YYYY-MM-DD)" },
+        timeZone: { type: "string", description: "시간대 (기본 Asia/Seoul)" },
+        useDefaultReminders: {
+          type: "boolean",
+          description: "true면 캘린더 기본 알림으로 복원, false면 reminders 배열로 덮어쓰기",
+        },
+        reminders: {
+          type: "array",
+          maxItems: 5,
+          items: REMINDER_ITEM_SCHEMA,
+          description: "새 개별 알림 목록 (최대 5개)",
+        },
+        recurrence: {
+          type: "array",
+          items: { type: "string" },
+          description: "새 반복 규칙 배열",
+        },
+      },
+      required: ["eventId"],
+    },
+  },
+  {
+    name: "gcal_delete_event",
+    description: "특정 Google 캘린더에서 일정을 삭제합니다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        calendarId: { type: "string", description: "캘린더 ID (생략 시 primary)" },
+        calendarSummary: { type: "string", description: "캘린더 이름 (calendarId 대신 지정 가능)" },
+        eventId: { type: "string", description: "삭제할 일정 ID" },
+      },
+      required: ["eventId"],
+    },
+  },
 ];
+
+const GTASKS_REST_EXCLUSIVE_NAMES = new Set(GTASKS_REST_EXCLUSIVE_TOOLS.map((t) => t.name));
+const GTASKS_REST_FALLBACK_NAMES = new Set(GTASKS_REST_FALLBACK_TOOLS.map((t) => t.name));
+const GCAL_TOOL_NAMES = new Set(GCAL_TOOLS.map((t) => t.name));
+
+async function getCombinedGoogleTools(env, { forceRefreshMcp = false } = {}) {
+  const mcpState = await discoverOfficialTasksMcp(env, forceRefreshMcp);
+  const tools = [];
+  const seen = new Set();
+
+  const pushUnique = (list) => {
+    for (const t of list) {
+      if (!t?.name || seen.has(t.name)) continue;
+      seen.add(t.name);
+      tools.push(t);
+    }
+  };
+
+  if (mcpState.mcpActive && mcpState.tools.length > 0) {
+    pushUnique(mcpState.tools);
+    pushUnique(GTASKS_REST_EXCLUSIVE_TOOLS);
+  } else {
+    pushUnique(GTASKS_REST_FALLBACK_TOOLS);
+    pushUnique(GTASKS_REST_EXCLUSIVE_TOOLS);
+  }
+
+  pushUnique(GCAL_TOOLS);
+  return tools;
+}
+
+async function getCombinedGoogleToolNameSet(env) {
+  const names = new Set([
+    ...GTASKS_REST_EXCLUSIVE_NAMES,
+    ...GTASKS_REST_FALLBACK_NAMES,
+    ...GCAL_TOOL_NAMES,
+  ]);
+  const mcpState = await discoverOfficialTasksMcp(env, false);
+  if (mcpState?.tools) {
+    for (const t of mcpState.tools) {
+      if (t?.name) names.add(t.name);
+    }
+  }
+  return names;
+}
 
 function normalizeDue(due) {
   if (!due) return undefined;
@@ -1116,10 +1628,284 @@ function normalizeDue(due) {
   return due;
 }
 
-async function executeGoogleTasksTool(env, name, args = {}) {
+function normalizeReminders(reminders) {
+  if (!Array.isArray(reminders)) {
+    throw new Error("reminders/defaultReminders는 배열이어야 합니다.");
+  }
+  if (reminders.length > 5) {
+    throw new Error("Google Calendar 알림은 최대 5개까지 설정할 수 있습니다.");
+  }
+  return reminders.map((item) => {
+    const method = item?.method;
+    const minutes = Number(item?.minutes);
+    if (method !== "popup" && method !== "email") {
+      throw new Error(`지원하지 않는 알림 방식입니다: ${method} ('popup' 또는 'email'만 가능)`);
+    }
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 40320) {
+      throw new Error(`알림 시간(minutes)은 0~40320 사이의 정수여야 합니다: ${item?.minutes}`);
+    }
+    return { method, minutes };
+  });
+}
+
+function normalizeCalendarDateTime(value, timeZone = "Asia/Seoul") {
+  if (!value) return undefined;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return { date: value };
+  }
+  const hasOffset = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value);
+  return hasOffset ? { dateTime: value } : { dateTime: value, timeZone: timeZone || "Asia/Seoul" };
+}
+
+async function resolveRestTaskListId(env, { taskListId, taskListTitle, allowDefault = false } = {}) {
+  const data = await googleTasksApiFetch(env, "/users/@me/lists?maxResults=100");
+  const items = Array.isArray(data?.items) ? data.items : [];
+
+  if (taskListId) {
+    if (allowDefault && taskListId === "@default") return "@default";
+    const exactId = items.find((item) => item.id === taskListId);
+    if (exactId) return exactId.id;
+  }
+
+  if (taskListTitle) {
+    const target = String(taskListTitle).trim().toLowerCase();
+    const matches = items.filter((item) => String(item.title || "").trim().toLowerCase() === target);
+    if (matches.length === 1) return matches[0].id;
+    if (matches.length > 1) {
+      throw new Error(
+        `동일한 이름의 할 일 목록이 여러 개 있습니다. list_rest_task_lists의 정확한 taskListId를 지정하세요: ${JSON.stringify(
+          matches.map((m) => ({ id: m.id, title: m.title }))
+        )}`
+      );
+    }
+  }
+
+  if (!taskListId && !taskListTitle && allowDefault) {
+    return "@default";
+  }
+
+  throw new Error(
+    `일치하는 REST 할 일 목록을 찾지 못했습니다 (공식 Tasks MCP의 ID는 REST API와 호환되지 않습니다). 아래 목록에서 정확한 taskListTitle 또는 REST taskListId를 사용해 다시 호출하세요: ${JSON.stringify(
+      items.map((i) => ({ id: i.id, title: i.title }))
+    )}`
+  );
+}
+
+async function resolveCalendarId(env, { calendarId, calendarSummary } = {}) {
+  if (calendarId) return calendarId;
+  if (!calendarSummary) return "primary";
+
+  const data = await googleCalendarApiFetch(env, "/users/me/calendarList?maxResults=250");
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const target = String(calendarSummary).trim().toLowerCase();
+  const matches = items.filter((item) => {
+    const s1 = String(item.summaryOverride || "").trim().toLowerCase();
+    const s2 = String(item.summary || "").trim().toLowerCase();
+    return s1 === target || s2 === target;
+  });
+
+  if (matches.length === 1) return matches[0].id;
+  if (matches.length > 1) {
+    throw new Error(
+      `동일한 이름의 캘린더가 여러 개 있습니다. 정확한 calendarId를 지정하세요: ${JSON.stringify(
+        matches.map((m) => ({ id: m.id, summary: m.summaryOverride || m.summary }))
+      )}`
+    );
+  }
+  throw new Error(
+    `'${calendarSummary}' 이름의 캘린더를 찾지 못했습니다. 사용 가능한 캘린더: ${JSON.stringify(
+      items.map((i) => ({ id: i.id, summary: i.summaryOverride || i.summary, primary: !!i.primary }))
+    )}`
+  );
+}
+
+async function executeGoogleCalendarTool(env, name, args = {}) {
+  switch (name) {
+    case "gcal_list_calendars": {
+      const q = new URLSearchParams({
+        maxResults: "250",
+        showHidden: String(args.showHidden ?? false),
+      });
+      const data = await googleCalendarApiFetch(env, `/users/me/calendarList?${q.toString()}`);
+      const items = (data?.items || []).map((c) => ({
+        id: c.id,
+        summary: c.summaryOverride || c.summary,
+        originalSummary: c.summary,
+        primary: !!c.primary,
+        accessRole: c.accessRole,
+        timeZone: c.timeZone,
+        backgroundColor: c.backgroundColor,
+        defaultReminders: c.defaultReminders || [],
+        notificationSettings: c.notificationSettings || null,
+      }));
+      return { count: items.length, calendars: items };
+    }
+
+    case "gcal_set_calendar_default_reminders": {
+      const calId = await resolveCalendarId(env, args);
+      const payload = {
+        defaultReminders: normalizeReminders(args.defaultReminders),
+      };
+      if (Array.isArray(args.notificationSettings)) {
+        payload.notificationSettings = { notifications: args.notificationSettings };
+      }
+      const updated = await googleCalendarApiFetch(
+        env,
+        `/users/me/calendarList/${encodeURIComponent(calId)}`,
+        "PATCH",
+        payload
+      );
+      return {
+        ok: true,
+        id: updated.id,
+        summary: updated.summaryOverride || updated.summary,
+        defaultReminders: updated.defaultReminders || [],
+        notificationSettings: updated.notificationSettings || null,
+      };
+    }
+
+    case "gcal_create_calendar": {
+      const created = await googleCalendarApiFetch(env, "/calendars", "POST", {
+        summary: args.summary,
+        ...(args.description !== undefined ? { description: args.description } : {}),
+        timeZone: args.timeZone || "Asia/Seoul",
+      });
+
+      let defaultReminders = [];
+      if (Array.isArray(args.defaultReminders)) {
+        const patched = await googleCalendarApiFetch(
+          env,
+          `/users/me/calendarList/${encodeURIComponent(created.id)}`,
+          "PATCH",
+          { defaultReminders: normalizeReminders(args.defaultReminders) }
+        );
+        defaultReminders = patched.defaultReminders || [];
+      }
+
+      return {
+        ok: true,
+        id: created.id,
+        summary: created.summary,
+        timeZone: created.timeZone,
+        defaultReminders,
+      };
+    }
+
+    case "gcal_list_events": {
+      const calId = await resolveCalendarId(env, args);
+      const singleEvents = args.singleEvents ?? true;
+      const q = new URLSearchParams({
+        maxResults: String(args.maxResults || 50),
+        singleEvents: String(singleEvents),
+      });
+      if (singleEvents) q.set("orderBy", "startTime");
+      if (args.timeMin) q.set("timeMin", args.timeMin);
+      if (args.timeMax) q.set("timeMax", args.timeMax);
+      if (args.q) q.set("q", args.q);
+
+      const data = await googleCalendarApiFetch(
+        env,
+        `/calendars/${encodeURIComponent(calId)}/events?${q.toString()}`
+      );
+      return {
+        calendarId: calId,
+        defaultReminders: data.defaultReminders || [],
+        items: (data.items || []).map((ev) => ({
+          id: ev.id,
+          summary: ev.summary,
+          description: ev.description,
+          location: ev.location,
+          start: ev.start,
+          end: ev.end,
+          status: ev.status,
+          recurrence: ev.recurrence,
+          reminders: ev.reminders,
+          htmlLink: ev.htmlLink,
+        })),
+      };
+    }
+
+    case "gcal_create_event": {
+      const calId = await resolveCalendarId(env, args);
+      const tz = args.timeZone || "Asia/Seoul";
+      const payload = {
+        summary: args.summary,
+        start: normalizeCalendarDateTime(args.start, tz),
+        end: normalizeCalendarDateTime(args.end, tz),
+      };
+      if (args.description !== undefined) payload.description = args.description;
+      if (args.location !== undefined) payload.location = args.location;
+      if (Array.isArray(args.recurrence) && args.recurrence.length > 0) {
+        payload.recurrence = args.recurrence;
+      }
+      if (Array.isArray(args.attendees) && args.attendees.length > 0) {
+        payload.attendees = args.attendees.map((email) => ({ email }));
+      }
+      if (args.reminders !== undefined || args.useDefaultReminders !== undefined) {
+        if (args.useDefaultReminders === true) {
+          payload.reminders = { useDefault: true };
+        } else {
+          payload.reminders = {
+            useDefault: false,
+            overrides: normalizeReminders(args.reminders || []),
+          };
+        }
+      }
+      return await googleCalendarApiFetch(
+        env,
+        `/calendars/${encodeURIComponent(calId)}/events`,
+        "POST",
+        payload
+      );
+    }
+
+    case "gcal_update_event": {
+      const calId = await resolveCalendarId(env, args);
+      const tz = args.timeZone || "Asia/Seoul";
+      const payload = {};
+      if (args.summary !== undefined) payload.summary = args.summary;
+      if (args.description !== undefined) payload.description = args.description;
+      if (args.location !== undefined) payload.location = args.location;
+      if (args.start !== undefined) payload.start = normalizeCalendarDateTime(args.start, tz);
+      if (args.end !== undefined) payload.end = normalizeCalendarDateTime(args.end, tz);
+      if (args.recurrence !== undefined) payload.recurrence = args.recurrence;
+      if (args.reminders !== undefined || args.useDefaultReminders !== undefined) {
+        if (args.useDefaultReminders === true) {
+          payload.reminders = { useDefault: true };
+        } else {
+          payload.reminders = {
+            useDefault: false,
+            overrides: normalizeReminders(args.reminders || []),
+          };
+        }
+      }
+      return await googleCalendarApiFetch(
+        env,
+        `/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(args.eventId)}`,
+        "PATCH",
+        payload
+      );
+    }
+
+    case "gcal_delete_event": {
+      const calId = await resolveCalendarId(env, args);
+      return await googleCalendarApiFetch(
+        env,
+        `/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(args.eventId)}`,
+        "DELETE"
+      );
+    }
+
+    default:
+      throw new Error(`알 수 없는 Calendar 도구입니다: ${name}`);
+  }
+}
+
+async function executeGoogleTasksRestTool(env, name, args = {}) {
   const listId = encodeURIComponent(args.taskListId || "@default");
 
   switch (name) {
+    case "list_rest_task_lists":
     case "list_task_lists":
       return await googleTasksApiFetch(env, "/users/@me/lists?maxResults=100");
 
@@ -1134,12 +1920,33 @@ async function executeGoogleTasksTool(env, name, args = {}) {
         { title: args.title }
       );
 
-    case "delete_task_list":
-      return await googleTasksApiFetch(
+    case "delete_task_list": {
+      const resolvedId = await resolveRestTaskListId(env, {
+        taskListId: args.taskListId,
+        taskListTitle: args.taskListTitle,
+        allowDefault: false,
+      });
+      await googleTasksApiFetch(
         env,
-        `/users/@me/lists/${encodeURIComponent(args.taskListId)}`,
+        `/users/@me/lists/${encodeURIComponent(resolvedId)}`,
         "DELETE"
       );
+      return {
+        ok: true,
+        deletedTaskListId: resolvedId,
+        deletedTaskListTitle: args.taskListTitle || null,
+      };
+    }
+
+    case "clear_completed_tasks": {
+      const resolvedId = await resolveRestTaskListId(env, {
+        taskListId: args.taskListId,
+        taskListTitle: args.taskListTitle,
+        allowDefault: true,
+      });
+      await googleTasksApiFetch(env, `/lists/${encodeURIComponent(resolvedId)}/clear`, "POST");
+      return { ok: true, clearedTaskListId: resolvedId };
+    }
 
     case "list_tasks": {
       const q = new URLSearchParams({
@@ -1220,12 +2027,44 @@ async function executeGoogleTasksTool(env, name, args = {}) {
         "DELETE"
       );
 
-    case "clear_completed_tasks":
-      return await googleTasksApiFetch(env, `/lists/${listId}/clear`, "POST");
-
     default:
-      throw new Error(`알 수 없는 도구입니다: ${name}`);
+      throw new Error(`알 수 없는 Tasks REST 도구입니다: ${name}`);
   }
+}
+
+async function executeGoogleTool(env, name, args = {}) {
+  // 1. Google Calendar REST API v3
+  if (GCAL_TOOL_NAMES.has(name)) {
+    const data = await executeGoogleCalendarTool(env, name, args);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  }
+
+  // 2. Google Tasks REST-exclusive tools (delete_task_list, clear_completed_tasks, list_rest_task_lists)
+  if (GTASKS_REST_EXCLUSIVE_NAMES.has(name)) {
+    const data = await executeGoogleTasksRestTool(env, name, args);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  }
+
+  // 3. Official Google Tasks MCP (supports starred, etc.)
+  const mcpState = await discoverOfficialTasksMcp(env, false);
+  if (mcpState.mcpActive && mcpState.tools.some((t) => t.name === name)) {
+    const upstreamResult = await invokeOfficialTasksMcp(env, mcpState.endpointUrl, "tools/call", {
+      name,
+      arguments: args || {},
+    });
+    if (upstreamResult && Array.isArray(upstreamResult.content)) {
+      return upstreamResult;
+    }
+    return { content: [{ type: "text", text: JSON.stringify(upstreamResult, null, 2) }] };
+  }
+
+  // 4. Fallback to Google Tasks REST API v1
+  if (GTASKS_REST_FALLBACK_NAMES.has(name)) {
+    const data = await executeGoogleTasksRestTool(env, name, args);
+    return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+  }
+
+  throw new Error(`알 수 없는 Google 도구입니다: ${name}`);
 }
 
 async function handleTasksMcp(request, env, origin) {
@@ -1278,12 +2117,12 @@ async function handleTasksMcp(request, env, origin) {
           capabilities: { tools: {} },
           serverInfo: {
             name: "google-tasks-mcp",
-            title: "Google Tasks",
-            version: "1.0.0",
-            description: "Google Tasks 목록·하위작업·이동·정렬 MCP",
+            title: "Yuniku (Google Tasks & Calendar)",
+            version: "2.0.0",
+            description:
+              "Google Tasks 공식 MCP(별표) · Tasks REST(목록 삭제) · Calendar API(캘린더별 기본 알림/일정 알림) 통합 MCP",
             icons: [
-              { src: `${origin}/favicon.png`, mimeType: "image/png", sizes: ["192x192"] },
-              { src: `${origin}/mcp-icons/tasks.png`, mimeType: "image/png", sizes: ["128x128"] },
+              { src: `${origin}/favicon.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
               { src: `${origin}/mcp-icons/tasks.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
             ],
           },
@@ -1291,15 +2130,13 @@ async function handleTasksMcp(request, env, origin) {
       } else if (msg.method === "ping") {
         result = {};
       } else if (msg.method === "tools/list") {
-        result = { tools: GTASKS_TOOLS };
+        const tools = await getCombinedGoogleTools(env, { forceRefreshMcp: true });
+        result = { tools };
       } else if (msg.method === "tools/call") {
         const toolName = msg.params?.name;
         const toolArgs = msg.params?.arguments || {};
         try {
-          const data = await executeGoogleTasksTool(env, toolName, toolArgs);
-          result = {
-            content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
-          };
+          result = await executeGoogleTool(env, toolName, toolArgs);
         } catch (toolErr) {
           result = {
             isError: true,
@@ -1451,6 +2288,7 @@ function renderPage(title, bodyHtml) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(title)}</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" href="/favicon.png" sizes="192x192" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
