@@ -79,6 +79,7 @@ export async function onRequest(context) {
     ) {
       return jsonResponse({
         issuer: origin,
+        logo_uri: `${origin}/favicon.png`,
         authorization_endpoint: `${origin}/oauth/authorize`,
         token_endpoint: `${origin}/oauth/token`,
         registration_endpoint: `${origin}/oauth/register`,
@@ -1281,6 +1282,7 @@ async function handleTasksMcp(request, env, origin) {
             version: "1.0.0",
             description: "Google Tasks 목록·하위작업·이동·정렬 MCP",
             icons: [
+              { src: `${origin}/favicon.png`, mimeType: "image/png", sizes: ["192x192"] },
               { src: `${origin}/mcp-icons/tasks.png`, mimeType: "image/png", sizes: ["128x128"] },
               { src: `${origin}/mcp-icons/tasks.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
             ],
@@ -1449,6 +1451,9 @@ function renderPage(title, bodyHtml) {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>${escapeHtml(title)}</title>
+  <link rel="icon" href="/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" href="/favicon.png" sizes="192x192" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; background: #0f1115; color: #e6e8ec; max-width: 560px; margin: 48px auto; padding: 0 20px; line-height: 1.6; }
     .card { background: #181b22; border: 1px solid #2a2f3a; border-radius: 14px; padding: 24px; }
