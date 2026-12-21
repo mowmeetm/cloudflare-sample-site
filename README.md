@@ -2,11 +2,11 @@
 
 Cloudflare Pages + Pages Functions 기반의 개인용 무료 클라우드 백엔드입니다.
 
-## 유지되는 기존 MCP 서버 (무변경)
-- **Kakao PlayMCP 프록시**: `/mcp`, `/playmcp-setup`
-- **Google Tasks MCP**: `/tasks-mcp`, `/tasks-setup`, `/tasks-oauth/callback`
+## Yuniku 통합 MCP 서버 (단일 엔드포인트)
+- **통합 MCP 엔드포인트**: `/mcp` (카카오 PlayMCP `kakao_*` · Google Tasks MCP/REST `task_*` · Google Calendar REST v3 `cal_*`)
+- **통합 설정 페이지**: `/mcp-setup` (카카오 OTT + Google OAuth 일괄 연동, `/tasks-oauth/callback` 콜백 유지)
 - **OAuth 2.1 서버**: `/oauth/*`, `/.well-known/*`
-- **아이콘 자산**: `/mcp-icons/*`
+- **Yuniku 아이콘 자산**: `/mcp-icons/yuniku.png`, `/favicon.png`, `/favicon.ico`, `/apple-touch-icon.png`
 
 ## 추가된 Misc 클라우드 동기화 API (`/api/misc/*`)
 - `GET /api/misc/ping` — 서버 상태 확인
