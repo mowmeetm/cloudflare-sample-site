@@ -485,7 +485,7 @@ async function handleUnifiedMcpSetup(request, env, origin) {
     try {
       const calRes = await googleCalendarApiFetch(env, "/users/me/calendarList?maxResults=50");
       const count = Array.isArray(calRes?.items) ? calRes.items.length : 0;
-      calDiag = `Calendar REST v3: <strong>정상 (${count}개 캘린더 · 6개 도구)</strong>`;
+      calDiag = `Calendar REST v3: <strong>정상 (${count}개 캘린더 · 7개 도구)</strong>`;
     } catch (e) {
       calDiag = `Calendar REST v3: <strong style="color:#ff9ea6">미승인/오류</strong> (${escapeHtml((e?.message || "").slice(0, 160))})`;
     }
@@ -516,7 +516,7 @@ async function handleUnifiedMcpSetup(request, env, origin) {
         <code id="mcpUrlText">${escapeHtml(mcpUrl)}</code>
         <button type="button" class="copy-btn" onclick="navigator.clipboard.writeText('${escapeHtml(mcpUrl)}').then(()=>{this.textContent='복사됨'})">복사</button>
       </div>
-      <p class="meta" style="margin:8px 0 0">접두사 체계: <code>kakao_*</code> (카카오) · <code>task_*</code> (Tasks MCP/REST 10개) · <code>cal_*</code> (Calendar REST v3 6개)</p>
+      <p class="meta" style="margin:8px 0 0">접두사 체계: <code>kakao_*</code> (카카오) · <code>task_*</code> (Tasks MCP/REST 10개) · <code>cal_*</code> (Calendar REST v3 7개)</p>
     </div>
 
     <hr class="sep" />
@@ -1878,6 +1878,45 @@ const CAL_TOOLS = [
       required: ["action"],
     },
   },
+  {
+    name: "cal_birthday_manage",
+    description:
+      "[Google Calendar] 진짜 생일 유형(eventType: 'birthday', 종일·비공개·투명·매년 반복) 이벤트를 생성(create), 제목/색상/알림 수정(update), 삭제(delete)합니다. (제미나이 공식 커넥터 미지원)",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["create", "update", "delete"],
+          description: "수행할 작업",
+        },
+        calendarId: { type: "string", description: "캘린더 ID (생략 시 primary)" },
+        calendarSummary: { type: "string", description: "캘린더 이름" },
+        summary: { type: "string", description: "생일 제목 (create 필수, update 시 새 제목)" },
+        date: {
+          type: "string",
+          description: "create 시 생일 날짜 (YYYY-MM-DD, 2월 29일은 자동으로 매년 2월 말일 반복 처리)",
+        },
+        eventId: { type: "string", description: "update/delete 시 생일 이벤트 ID" },
+        eventSummary: {
+          type: "string",
+          description: "update/delete 시 기존 생일 제목 (eventId가 없을 때 자동 검색용)",
+        },
+        colorId: { type: "string", description: "선택: 색상 ID (1~11)" },
+        useDefaultReminders: {
+          type: "boolean",
+          description: "선택: true면 캘린더 기본 알림 사용",
+        },
+        reminders: {
+          type: "array",
+          maxItems: 5,
+          items: REMINDER_ITEM_SCHEMA,
+          description: "선택: 개별 알림 목록 (최대 5개, 빈 배열 []이면 알림 없음)",
+        },
+      },
+      required: ["action"],
+    },
+  },
 ];
 
 const TASK_REST_EXCLUSIVE_NAMES = new Set(TASK_REST_EXCLUSIVE_TOOLS.map((t) => t.name));
@@ -2231,6 +2270,136 @@ async function executeGoogleCalendarTool(env, name, args = {}) {
         default:
           throw new Error(`지원하지 않는 ACL action입니다: ${args.action}`);
       }
+    }
+
+    case "cal_birthday_manage": {
+      const calId = await resolveCalendarId(env, args);
+      const base = `/calendars/${encodeURIComponent(calId)}/events`;
+      const action = args.action;
+
+      if (action === "create") {
+        if (!args.summary || !args.date) {
+          throw new Error("create에는 summary와 date(YYYY-MM-DD)가 필요합니다.");
+        }
+        const m = String(args.date).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!m) {
+          throw new Error("date는 YYYY-MM-DD 형식이어야 합니다.");
+        }
+        const startDate = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+        const endDate = new Date(startDate.getTime() + 86400000);
+        const endStr = endDate.toISOString().slice(0, 10);
+        const isFeb29 = m[2] === "02" && m[3] === "29";
+
+        const payload = {
+          summary: args.summary,
+          eventType: "birthday",
+          visibility: "private",
+          transparency: "transparent",
+          start: { date: args.date },
+          end: { date: endStr },
+          recurrence: [isFeb29 ? "RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1" : "RRULE:FREQ=YEARLY"],
+          birthdayProperties: { type: "birthday" },
+        };
+        if (args.colorId !== undefined) payload.colorId = String(args.colorId);
+        if (args.useDefaultReminders === true) {
+          payload.reminders = { useDefault: true };
+        } else if (Array.isArray(args.reminders)) {
+          payload.reminders = {
+            useDefault: false,
+            overrides: normalizeReminders(args.reminders),
+          };
+        }
+
+        const created = await googleCalendarApiFetch(env, base, "POST", payload);
+        return {
+          ok: true,
+          action: "create",
+          calendarId: calId,
+          eventId: created.id,
+          summary: created.summary,
+          eventType: created.eventType,
+          start: created.start,
+          end: created.end,
+          recurrence: created.recurrence,
+          reminders: created.reminders,
+          htmlLink: created.htmlLink,
+        };
+      }
+
+      if (action === "update" || action === "delete") {
+        let targetId = args.eventId;
+        if (!targetId) {
+          if (!args.eventSummary) {
+            throw new Error(`${action}에는 eventId 또는 eventSummary가 필요합니다.`);
+          }
+          const q = new URLSearchParams({
+            q: args.eventSummary,
+            eventTypes: "birthday",
+            maxResults: "20",
+            singleEvents: "false",
+          });
+          const listData = await googleCalendarApiFetch(env, `${base}?${q.toString()}`);
+          const items = Array.isArray(listData?.items) ? listData.items : [];
+          const target = String(args.eventSummary).trim().toLowerCase();
+          const exact = items.filter((ev) => String(ev.summary || "").trim().toLowerCase() === target);
+          const candidates = exact.length > 0 ? exact : items;
+          if (candidates.length === 0) {
+            throw new Error(`'${args.eventSummary}' 생일(eventType: birthday) 이벤트를 찾지 못했습니다.`);
+          }
+          if (candidates.length > 1) {
+            throw new Error(
+              `일치하는 생일 이벤트가 여러 개 있습니다. eventId를 지정하세요: ${JSON.stringify(
+                candidates.map((ev) => ({
+                  id: ev.id,
+                  summary: ev.summary,
+                  start: ev.start,
+                  linkedToContact: !!ev.birthdayProperties?.contact,
+                }))
+              )}`
+            );
+          }
+          targetId = candidates[0].id;
+        }
+
+        if (action === "delete") {
+          await googleCalendarApiFetch(env, `${base}/${encodeURIComponent(targetId)}`, "DELETE");
+          return { ok: true, action: "delete", calendarId: calId, deletedEventId: targetId };
+        }
+
+        const patchPayload = {};
+        if (args.summary !== undefined) patchPayload.summary = args.summary;
+        if (args.colorId !== undefined) patchPayload.colorId = String(args.colorId);
+        if (args.useDefaultReminders === true) {
+          patchPayload.reminders = { useDefault: true };
+        } else if (Array.isArray(args.reminders)) {
+          patchPayload.reminders = {
+            useDefault: false,
+            overrides: normalizeReminders(args.reminders),
+          };
+        }
+        if (Object.keys(patchPayload).length === 0) {
+          throw new Error("수정할 항목(summary, colorId, reminders, useDefaultReminders 중 하나)을 지정하세요.");
+        }
+
+        const updated = await googleCalendarApiFetch(
+          env,
+          `${base}/${encodeURIComponent(targetId)}`,
+          "PATCH",
+          patchPayload
+        );
+        return {
+          ok: true,
+          action: "update",
+          calendarId: calId,
+          eventId: updated.id,
+          summary: updated.summary,
+          eventType: updated.eventType,
+          colorId: updated.colorId,
+          reminders: updated.reminders,
+        };
+      }
+
+      throw new Error(`지원하지 않는 birthday action입니다: ${action} ('create', 'update', 'delete')`);
     }
 
     default:
