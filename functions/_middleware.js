@@ -4,6 +4,12 @@ const PLAYMCP_TOKEN_URL = "https://playauth.kakao.com/playmcp/oauth2/token";
 const PLAYMCP_CLIENT_ID = "HElMUWdVoroTsrXxezeTSemg8gXzzCKWARb5MJux8gY";
 const KV_TOKEN_KEY = "playmcp:tokens";
 const KV_PLAYMCP_ALIAS_KEY = "playmcp:tool_alias_map";
+const KV_PLAYMCP_TOOLS_CACHE_KEY = "playmcp:tools_cache";
+const KAKAO_EXCLUDED_TOOLS = new Set([
+  "searchgift",
+  "getrecentgiftorderhistory",
+  "gettrendinggiftranking",
+]);
 
 const GTASKS_API_BASE = "https://tasks.googleapis.com/tasks/v1";
 const GTASKS_MCP_URL = "https://tasksmcp.googleapis.com/mcp/v1";
@@ -420,6 +426,7 @@ async function handleUnifiedMcpSetup(request, env, origin) {
           } else {
             await env.PLAYMCP_KV.put(KV_TOKEN_KEY, JSON.stringify(tokenRecord));
             await env.PLAYMCP_KV.delete(KV_PLAYMCP_ALIAS_KEY).catch(() => {});
+            await env.PLAYMCP_KV.delete(KV_PLAYMCP_TOOLS_CACHE_KEY).catch(() => {});
             kakaoMsg = `<p class='ok'>카카오 PlayMCP 토큰이 저장되었습니다!</p>`;
           }
         }
@@ -490,37 +497,11 @@ async function handleUnifiedMcpSetup(request, env, origin) {
 
   let kakaoStatusHtml = `<p class='meta'>카카오 PlayMCP: <strong>미연결</strong></p>`;
   if (kakaoSaved?.access_token) {
-    let kakaoTok = kakaoSaved;
-    if (isExpiringSoon(kakaoTok.access_expires_at) && kakaoTok.refresh_token) {
-      const ref = await refreshPlayMcpToken(kakaoTok, env);
-      if (ref) kakaoTok = ref;
-    }
-    try {
-      const probeRes = await fetch(PLAYMCP_GATEWAY_URL, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${kakaoTok.access_token}`,
-          "Content-Type": "application/json",
-          Accept: "application/json, text/event-stream",
-        },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method: "initialize",
-          params: {
-            protocolVersion: "2025-06-18",
-            capabilities: {},
-            clientInfo: { name: "yuniku-healthcheck", version: "3.0.0" },
-          },
-        }),
-      });
-      if (probeRes.ok) {
-        kakaoStatusHtml = `<p class='ok'>카카오 PlayMCP: <strong>정상 연결됨</strong> (갱신: ${escapeHtml(kakaoTok.updated_at || "-")})</p>`;
-      } else {
-        kakaoStatusHtml = `<p class='err'>카카오 PlayMCP: <strong>토큰 만료/오류 (HTTP ${probeRes.status})</strong> — 아래에서 새 OTT로 재연결하세요. (갱신: ${escapeHtml(kakaoTok.updated_at || "-")})</p>`;
-      }
-    } catch (e) {
-      kakaoStatusHtml = `<p class='err'>카카오 PlayMCP: <strong>연결 오류</strong> (${escapeHtml((e?.message || "").slice(0, 140))})</p>`;
+    const kState = await discoverPlayMcpTools(env, true);
+    if (kState.active) {
+      kakaoStatusHtml = `<p class='ok'>카카오 PlayMCP: <strong>정상 연결됨 (${kState.tools.length}개 도구 활성 · 제외 ${kState.excludedCount}개)</strong> (갱신: ${escapeHtml(kakaoSaved.updated_at || "-")})</p>`;
+    } else {
+      kakaoStatusHtml = `<p class='err'>카카오 PlayMCP: <strong>오류</strong> — ${escapeHtml((kState.error || "도구 조회 실패").slice(0, 180))} (갱신: ${escapeHtml(kakaoSaved.updated_at || "-")})</p>`;
     }
   }
 
@@ -621,8 +602,171 @@ function getYunikuServerInfo(origin) {
   };
 }
 
+function isKakaoToolExcluded(rawName) {
+  const normalized = String(rawName || "").trim().toLowerCase();
+  const stripped = normalized.replace(/^kakao_/, "");
+  if (KAKAO_EXCLUDED_TOOLS.has(normalized) || KAKAO_EXCLUDED_TOOLS.has(stripped)) {
+    return true;
+  }
+  for (const blocked of KAKAO_EXCLUDED_TOOLS) {
+    if (stripped.endsWith(`_${blocked}`) || stripped.endsWith(`-${blocked}`) || stripped.endsWith(`:${blocked}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function formatAndFilterKakaoTools(rawTools, aliasMap = {}, usedNames = new Set()) {
+  let excludedCount = 0;
+  const formatted = [];
+  for (const t of Array.isArray(rawTools) ? rawTools : []) {
+    if (!t || !t.name) continue;
+    if (isKakaoToolExcluded(t.name)) {
+      excludedCount++;
+      continue;
+    }
+    let alias = toKakaoAlias(t.name);
+    if (usedNames.has(alias)) {
+      let n = 2;
+      while (usedNames.has(`${alias.slice(0, 60)}_${n}`)) n++;
+      alias = `${alias.slice(0, 60)}_${n}`;
+    }
+    usedNames.add(alias);
+    aliasMap[alias] = t.name;
+    const desc = String(t.description || "");
+    const prefixedDesc = desc.startsWith("[카카오]") ? desc : `[카카오] ${desc}`.trim();
+    formatted.push({
+      name: alias,
+      description: prefixedDesc,
+      inputSchema: t.inputSchema || { type: "object", properties: {} },
+    });
+  }
+  return { formatted, excludedCount };
+}
+
+async function getValidPlayMcpToken(env, forceRefresh = false) {
+  if (!env.PLAYMCP_KV) return null;
+  let tokens = await env.PLAYMCP_KV.get(KV_TOKEN_KEY, "json").catch(() => null);
+  if (!tokens?.access_token) return null;
+  if ((forceRefresh || isExpiringSoon(tokens.access_expires_at)) && tokens.refresh_token) {
+    const refreshed = await refreshPlayMcpToken(tokens, env);
+    if (refreshed?.access_token) tokens = refreshed;
+  }
+  return tokens.access_token;
+}
+
+async function invokePlayMcpRpc(env, rpcMethod, rpcParams = {}) {
+  const executeWithToken = async (token) => {
+    const baseHeaders = {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2025-06-18",
+    };
+    const initRes = await fetch(PLAYMCP_GATEWAY_URL, {
+      method: "POST",
+      headers: baseHeaders,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "yuniku-mcp-proxy", version: "3.0.0" },
+        },
+      }),
+    });
+    if (initRes.status === 401) {
+      const err = new Error("Unauthorized");
+      err.status = 401;
+      throw err;
+    }
+    const sessionId = initRes.headers.get("mcp-session-id") || null;
+    await parseGoogleMcpResponse(initRes, 1);
+
+    const callHeaders = sessionId ? { ...baseHeaders, "Mcp-Session-Id": sessionId } : baseHeaders;
+    if (sessionId) {
+      await fetch(PLAYMCP_GATEWAY_URL, {
+        method: "POST",
+        headers: callHeaders,
+        body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+      }).catch(() => {});
+    }
+
+    const callRes = await fetch(PLAYMCP_GATEWAY_URL, {
+      method: "POST",
+      headers: callHeaders,
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: rpcMethod,
+        params: rpcParams,
+      }),
+    });
+    if (callRes.status === 401) {
+      const err = new Error("Unauthorized");
+      err.status = 401;
+      throw err;
+    }
+    return await parseGoogleMcpResponse(callRes, 2);
+  };
+
+  let token = await getValidPlayMcpToken(env, false);
+  if (!token) throw new Error("카카오 PlayMCP가 연결되지 않았습니다. /mcp-setup 에서 연동하세요.");
+  try {
+    return await executeWithToken(token);
+  } catch (err) {
+    if (err?.status === 401) {
+      token = await getValidPlayMcpToken(env, true);
+      if (token) return await executeWithToken(token);
+    }
+    throw err;
+  }
+}
+
+async function discoverPlayMcpTools(env, forceRefresh = false) {
+  if (!forceRefresh && env.PLAYMCP_KV) {
+    const cached = await env.PLAYMCP_KV.get(KV_PLAYMCP_TOOLS_CACHE_KEY, "json").catch(() => null);
+    if (cached && Array.isArray(cached.rawTools)) {
+      const aliasMap = {};
+      const { formatted, excludedCount } = formatAndFilterKakaoTools(cached.rawTools, aliasMap);
+      return { active: true, tools: formatted, rawTools: cached.rawTools, aliasMap, excludedCount, error: "" };
+    }
+  }
+
+  try {
+    const rawTools = [];
+    let cursor = undefined;
+    for (let page = 0; page < 5; page++) {
+      const res = await invokePlayMcpRpc(env, "tools/list", cursor ? { cursor } : {});
+      if (Array.isArray(res?.tools)) rawTools.push(...res.tools);
+      if (res?.nextCursor) cursor = res.nextCursor;
+      else break;
+    }
+    const aliasMap = {};
+    const { formatted, excludedCount } = formatAndFilterKakaoTools(rawTools, aliasMap);
+    if (env.PLAYMCP_KV) {
+      await env.PLAYMCP_KV.put(
+        KV_PLAYMCP_TOOLS_CACHE_KEY,
+        JSON.stringify({ rawTools, updatedAt: new Date().toISOString() }),
+        { expirationTtl: 300 }
+      ).catch(() => {});
+      if (Object.keys(aliasMap).length > 0) {
+        await env.PLAYMCP_KV.put(KV_PLAYMCP_ALIAS_KEY, JSON.stringify(aliasMap), {
+          expirationTtl: 3600,
+        }).catch(() => {});
+      }
+    }
+    return { active: true, tools: formatted, rawTools, aliasMap, excludedCount, error: "" };
+  } catch (err) {
+    return { active: false, tools: [], rawTools: [], aliasMap: {}, excludedCount: 0, error: err?.message || String(err) };
+  }
+}
+
 async function handleLocalOnlyMcpMessages(list, isArrayBody, env, origin) {
   const responses = [];
+  const googleToolNames = getYunikuGoogleToolNameSet();
   for (const msg of list) {
     if (!msg || typeof msg !== "object") continue;
     const isNotification = msg.id === undefined || msg.id === null;
@@ -640,12 +784,45 @@ async function handleLocalOnlyMcpMessages(list, isArrayBody, env, origin) {
     } else if (msg.method === "ping") {
       result = {};
     } else if (msg.method === "tools/list") {
-      const googleTools = await getCombinedGoogleTools(env, { forceRefreshMcp: false });
-      result = { tools: googleTools };
+      const [kakaoState, googleTools] = await Promise.all([
+        discoverPlayMcpTools(env, false),
+        getCombinedGoogleTools(env, { forceRefreshMcp: false }),
+      ]);
+      const seen = new Set(kakaoState.tools.map((t) => t.name));
+      const merged = [...kakaoState.tools, ...googleTools.filter((t) => t?.name && !seen.has(t.name))];
+      result = { tools: merged };
+    } else if (msg.method === "tools/call") {
+      const toolName = msg.params?.name;
+      const toolArgs = msg.params?.arguments || {};
+      try {
+        if (googleToolNames.has(toolName)) {
+          result = await executeGoogleTool(env, toolName, toolArgs);
+        } else if (isKakaoToolExcluded(toolName)) {
+          result = {
+            isError: true,
+            content: [{ type: "text", text: `비활성화된 도구입니다: ${toolName}` }],
+          };
+        } else {
+          const origName = await resolveKakaoOriginalName(env, toolName);
+          const upstreamRes = await invokePlayMcpRpc(env, "tools/call", {
+            name: origName,
+            arguments: toolArgs,
+          });
+          result =
+            upstreamRes && Array.isArray(upstreamRes.content)
+              ? upstreamRes
+              : { content: [{ type: "text", text: JSON.stringify(upstreamRes, null, 2) }] };
+        }
+      } catch (toolErr) {
+        result = {
+          isError: true,
+          content: [{ type: "text", text: toolErr?.message || "Tool execution failed" }],
+        };
+      }
     } else {
       error = {
-        code: -32001,
-        message: "카카오 PlayMCP 토큰이 만료되었거나 연결되지 않았습니다. /mcp-setup 에서 재연결하세요.",
+        code: -32601,
+        message: `Method not found: ${msg.method}`,
       };
     }
     if (!isNotification) {
@@ -887,25 +1064,11 @@ function patchToolsListWithAliases(rawText, contentType, googleTools, aliasMap) 
     if (Array.isArray(obj)) return obj.map(applyPatch);
     if (obj.result && typeof obj.result === "object" && Array.isArray(obj.result.tools)) {
       const usedNames = new Set();
-      const renamedKakao = obj.result.tools
-        .filter((t) => t && t.name)
-        .map((t) => {
-          let alias = toKakaoAlias(t.name);
-          if (usedNames.has(alias)) {
-            let n = 2;
-            while (usedNames.has(`${alias.slice(0, 60)}_${n}`)) n++;
-            alias = `${alias.slice(0, 60)}_${n}`;
-          }
-          usedNames.add(alias);
-          aliasMap[alias] = t.name;
-          const desc = String(t.description || "");
-          const prefixedDesc = desc.startsWith("[카카오]") ? desc : `[카카오] ${desc}`.trim();
-          return {
-            name: alias,
-            description: prefixedDesc,
-            inputSchema: t.inputSchema || { type: "object", properties: {} },
-          };
-        });
+      const { formatted: renamedKakao } = formatAndFilterKakaoTools(
+        obj.result.tools,
+        aliasMap,
+        usedNames
+      );
       const toAdd = googleTools.filter((t) => t?.name && !usedNames.has(t.name));
       obj.result.tools = [...renamedKakao, ...toAdd];
     }
@@ -932,7 +1095,6 @@ function appendLocalResponses(rawText, contentType, localResponses) {
 async function forwardToPlayMcp(request, bodyBuffer, accessToken) {
   const headers = new Headers();
   const forwardHeaderNames = [
-    "accept",
     "content-type",
     "mcp-session-id",
     "mcp-protocol-version",
@@ -942,6 +1104,13 @@ async function forwardToPlayMcp(request, bodyBuffer, accessToken) {
     const val = request.headers.get(name);
     if (val) headers.set(name, val);
   }
+  const accept = request.headers.get("accept") || "";
+  headers.set(
+    "Accept",
+    accept.includes("application/json") && accept.includes("text/event-stream")
+      ? accept
+      : "application/json, text/event-stream"
+  );
   headers.set("Authorization", `Bearer ${accessToken}`);
 
   return fetch(PLAYMCP_GATEWAY_URL, {
