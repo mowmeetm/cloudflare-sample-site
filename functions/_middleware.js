@@ -478,7 +478,7 @@ async function handleUnifiedMcpSetup(request, env, origin) {
     try {
       const calRes = await googleCalendarApiFetch(env, "/users/me/calendarList?maxResults=50");
       const count = Array.isArray(calRes?.items) ? calRes.items.length : 0;
-      calDiag = `Calendar REST v3: <strong>정상 (${count}개 캘린더 · 9개 도구)</strong>`;
+      calDiag = `Calendar REST v3: <strong>정상 (${count}개 캘린더 · 7개 도구)</strong>`;
     } catch (e) {
       calDiag = `Calendar REST v3: <strong style="color:#ff9ea6">미승인/오류</strong> (${escapeHtml((e?.message || "").slice(0, 160))})`;
     }
@@ -503,7 +503,7 @@ async function handleUnifiedMcpSetup(request, env, origin) {
         <code id="mcpUrlText">${escapeHtml(mcpUrl)}</code>
         <button type="button" class="copy-btn" onclick="navigator.clipboard.writeText('${escapeHtml(mcpUrl)}').then(()=>{this.textContent='복사됨'})">복사</button>
       </div>
-      <p class="meta" style="margin:8px 0 0">접두사 체계: <code>kakao_*</code> (카카오) · <code>task_*</code> (Tasks MCP/REST 11개) · <code>cal_*</code> (Calendar REST v3 9개)</p>
+      <p class="meta" style="margin:8px 0 0">접두사 체계: <code>kakao_*</code> (카카오) · <code>task_*</code> (Tasks MCP/REST 10개) · <code>cal_*</code> (Calendar REST v3 7개)</p>
     </div>
 
     <hr class="sep" />
@@ -1335,12 +1335,6 @@ const TASK_MCP_ALIAS_CONFIG = [
       "[Google Tasks] 할 일의 순서를 변경하거나, 하위 작업으로 배치하거나, 다른 목록으로 이동합니다. (제미나이 공식 커넥터 미지원)",
   },
   {
-    alias: "task_uncomplete",
-    upstream: "uncomplete_task",
-    description:
-      "[Google Tasks] 완료 처리된 할 일을 미완료 상태로 되돌립니다. (제미나이 공식 커넥터 미지원)",
-  },
-  {
     alias: "task_undelete",
     upstream: "undelete_task",
     description:
@@ -1437,14 +1431,6 @@ const TASK_REST_FALLBACK_SCHEMAS = {
       destinationTaskListId: { type: "string", description: "대상 목록 ID" },
       parentTaskId: { type: "string", description: "새 부모 할 일 ID" },
       previousTaskId: { type: "string", description: "바로 앞 할 일 ID" },
-    },
-    required: ["taskId"],
-  },
-  task_uncomplete: {
-    type: "object",
-    properties: {
-      taskListId: { type: "string", description: "목록 ID (생략 시 @default)" },
-      taskId: { type: "string", description: "할 일 ID" },
     },
     required: ["taskId"],
   },
@@ -1629,32 +1615,6 @@ const CAL_TOOLS = [
     },
   },
   {
-    name: "cal_event_reminders_set",
-    description:
-      "[Google Calendar] 특정 일정 1개의 개별 알림(reminders)만 덮어쓰거나 캘린더 기본 알림으로 복원합니다. eventId를 모르면 eventSummary와 기간(timeMin/timeMax)으로 자동 검색합니다. (제미나이 공식 커넥터 미지원)",
-    inputSchema: {
-      type: "object",
-      properties: {
-        calendarId: { type: "string", description: "캘린더 ID (생략 시 primary)" },
-        calendarSummary: { type: "string", description: "캘린더 이름" },
-        eventId: { type: "string", description: "일정 ID (알고 있을 때)" },
-        eventSummary: { type: "string", description: "일정 제목 (eventId가 없을 때 자동 검색용)" },
-        timeMin: { type: "string", description: "검색 시작 시각 (RFC 3339, 예: 2026-12-21T00:00:00+09:00)" },
-        timeMax: { type: "string", description: "검색 종료 시각 (RFC 3339)" },
-        useDefaultReminders: {
-          type: "boolean",
-          description: "true면 캘린더 기본 알림으로 복원, false면 reminders 배열로 덮어쓰기",
-        },
-        reminders: {
-          type: "array",
-          maxItems: 5,
-          items: REMINDER_ITEM_SCHEMA,
-          description: "새 개별 알림 목록 (최대 5개, 빈 배열 [] + useDefaultReminders:false면 알림 없음)",
-        },
-      },
-    },
-  },
-  {
     name: "cal_event_move",
     description:
       "[Google Calendar] 기존 일정을 다른 캘린더로 이동합니다. eventId를 모르면 eventSummary로 자동 검색합니다. (제미나이 공식 커넥터 미지원)",
@@ -1670,25 +1630,6 @@ const CAL_TOOLS = [
         timeMin: { type: "string", description: "검색 시작 시각 (RFC 3339)" },
         timeMax: { type: "string", description: "검색 종료 시각 (RFC 3339)" },
       },
-    },
-  },
-  {
-    name: "cal_freebusy_query",
-    description:
-      "[Google Calendar] 지정한 기간 동안 하나 이상의 캘린더(또는 이메일)의 바쁨/빈 시간(Free/Busy)을 일괄 조회합니다. (제미나이 공식 커넥터 미지원)",
-    inputSchema: {
-      type: "object",
-      properties: {
-        timeMin: { type: "string", description: "조회 시작 시각 (RFC 3339, 필수)" },
-        timeMax: { type: "string", description: "조회 종료 시각 (RFC 3339, 필수)" },
-        timeZone: { type: "string", description: "시간대 (기본 Asia/Seoul)" },
-        calendarIds: {
-          type: "array",
-          items: { type: "string" },
-          description: "조회할 캘린더 ID 또는 이메일 목록 (생략 시 ['primary'])",
-        },
-      },
-      required: ["timeMin", "timeMax"],
     },
   },
   {
@@ -2042,31 +1983,6 @@ async function executeGoogleCalendarTool(env, name, args = {}) {
       return { ok: true, mode, calendarId: calId };
     }
 
-    case "cal_event_reminders_set": {
-      const calId = await resolveCalendarId(env, args);
-      const eventId = await resolveEventId(env, calId, args);
-      const reminders =
-        args.useDefaultReminders === true
-          ? { useDefault: true }
-          : {
-              useDefault: false,
-              overrides: normalizeReminders(args.reminders || []),
-            };
-      const updated = await googleCalendarApiFetch(
-        env,
-        `/calendars/${encodeURIComponent(calId)}/events/${encodeURIComponent(eventId)}`,
-        "PATCH",
-        { reminders }
-      );
-      return {
-        ok: true,
-        calendarId: calId,
-        eventId: updated.id,
-        summary: updated.summary,
-        reminders: updated.reminders,
-      };
-    }
-
     case "cal_event_move": {
       const srcCalId = await resolveCalendarId(env, {
         calendarId: args.sourceCalendarId,
@@ -2089,19 +2005,6 @@ async function executeGoogleCalendarTool(env, name, args = {}) {
         eventId: moved.id,
         summary: moved.summary,
       };
-    }
-
-    case "cal_freebusy_query": {
-      const ids =
-        Array.isArray(args.calendarIds) && args.calendarIds.length > 0
-          ? args.calendarIds
-          : ["primary"];
-      return await googleCalendarApiFetch(env, "/freeBusy", "POST", {
-        timeMin: args.timeMin,
-        timeMax: args.timeMax,
-        timeZone: args.timeZone || "Asia/Seoul",
-        items: ids.map((id) => ({ id })),
-      });
     }
 
     case "cal_acl_manage": {
@@ -2216,14 +2119,6 @@ async function executeGoogleTasksRestTool(env, name, args = {}) {
         "POST"
       );
     }
-
-    case "task_uncomplete":
-      return await googleTasksApiFetch(
-        env,
-        `/lists/${listId}/tasks/${encodeURIComponent(args.taskId)}`,
-        "PATCH",
-        { status: "needsAction", completed: null }
-      );
 
     default:
       throw new Error(`알 수 없는 Tasks REST 도구입니다: ${name}`);
