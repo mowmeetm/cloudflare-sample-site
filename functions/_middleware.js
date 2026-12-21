@@ -468,6 +468,64 @@ async function handleMcpProxy(request, env, origin) {
     return jsonResponse({ error: "server_error", error_description: "PLAYMCP_KV not bound" }, 500);
   }
 
+  const bodyBuffer =
+    request.method === "GET" || request.method === "HEAD" ? null : await request.arrayBuffer();
+
+  let parsedBody = null;
+  let isArrayBody = false;
+  let isInitialize = false;
+  let isToolsList = false;
+  let localTasksCalls = [];
+  let upstreamMessages = null;
+
+  if (bodyBuffer && request.method === "POST") {
+    try {
+      parsedBody = JSON.parse(new TextDecoder().decode(bodyBuffer));
+      isArrayBody = Array.isArray(parsedBody);
+      const list = isArrayBody ? parsedBody : [parsedBody];
+      isInitialize = list.some((m) => m && m.method === "initialize");
+      isToolsList = list.some((m) => m && m.method === "tools/list");
+      const taskNames = new Set(GTASKS_TOOLS.map((t) => t.name));
+      localTasksCalls = list.filter(
+        (m) => m && m.method === "tools/call" && taskNames.has(m.params?.name)
+      );
+      if (localTasksCalls.length > 0) {
+        upstreamMessages = list.filter(
+          (m) => !(m && m.method === "tools/call" && taskNames.has(m.params?.name))
+        );
+      }
+    } catch {}
+  }
+
+  const runLocalTaskCalls = async (calls) => {
+    const results = [];
+    for (const msg of calls) {
+      const isNotification = msg.id === undefined || msg.id === null;
+      let result;
+      try {
+        const data = await executeGoogleTasksTool(env, msg.params?.name, msg.params?.arguments || {});
+        result = { content: [{ type: "text", text: JSON.stringify(data, null, 2) }] };
+      } catch (toolErr) {
+        result = {
+          isError: true,
+          content: [{ type: "text", text: toolErr?.message || "Tool execution failed" }],
+        };
+      }
+      if (!isNotification) {
+        results.push({ jsonrpc: "2.0", id: msg.id, result });
+      }
+    }
+    return results;
+  };
+
+  if (localTasksCalls.length > 0 && upstreamMessages && upstreamMessages.length === 0) {
+    const localResponses = await runLocalTaskCalls(localTasksCalls);
+    if (localResponses.length === 0) {
+      return new Response(null, { status: 202, headers: CORS_HEADERS });
+    }
+    return jsonResponse(isArrayBody ? localResponses : localResponses[0], 200);
+  }
+
   let tokens = await env.PLAYMCP_KV.get(KV_TOKEN_KEY, "json");
   if (!tokens?.access_token) {
     return jsonResponse(
@@ -484,24 +542,17 @@ async function handleMcpProxy(request, env, origin) {
     if (refreshed) tokens = refreshed;
   }
 
-  const bodyBuffer =
-    request.method === "GET" || request.method === "HEAD" ? null : await request.arrayBuffer();
+  const forwardBody =
+    localTasksCalls.length > 0 && upstreamMessages
+      ? new TextEncoder().encode(JSON.stringify(upstreamMessages))
+      : bodyBuffer;
 
-  let isInitialize = false;
-  if (bodyBuffer && request.method === "POST") {
-    try {
-      const parsed = JSON.parse(new TextDecoder().decode(bodyBuffer));
-      const list = Array.isArray(parsed) ? parsed : [parsed];
-      isInitialize = list.some((m) => m && m.method === "initialize");
-    } catch {}
-  }
-
-  let upstream = await forwardToPlayMcp(request, bodyBuffer, tokens.access_token);
+  let upstream = await forwardToPlayMcp(request, forwardBody, tokens.access_token);
 
   if (upstream.status === 401 && tokens.refresh_token) {
     const refreshed = await refreshPlayMcpToken(tokens, env);
     if (refreshed?.access_token) {
-      upstream = await forwardToPlayMcp(request, bodyBuffer, refreshed.access_token);
+      upstream = await forwardToPlayMcp(request, forwardBody, refreshed.access_token);
     }
   }
 
@@ -510,17 +561,29 @@ async function handleMcpProxy(request, env, origin) {
     outHeaders.set(k, v);
   }
 
-  if (isInitialize && upstream.ok) {
-    const kakaoIcons = [
-      { src: `${origin}/mcp-icons/kakao.png`, mimeType: "image/png", sizes: ["128x128"] },
-      { src: `${origin}/mcp-icons/kakao.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
-    ];
+  if ((isInitialize || isToolsList || localTasksCalls.length > 0) && upstream.ok) {
     const ct = upstream.headers.get("content-type") || "";
     const text = await upstream.text();
-    const patched = patchInitializeIcons(text, ct, {
-      title: "Kakao PlayMCP",
-      icons: kakaoIcons,
-    });
+
+    let patched = text;
+    if (isInitialize) {
+      const kakaoIcons = [
+        { src: `${origin}/mcp-icons/kakao.png`, mimeType: "image/png", sizes: ["128x128"] },
+        { src: `${origin}/mcp-icons/kakao.svg`, mimeType: "image/svg+xml", sizes: ["any"] },
+      ];
+      patched = patchInitializeIcons(patched, ct, {
+        title: "Kakao PlayMCP & Google Tasks",
+        icons: kakaoIcons,
+      });
+    }
+    if (isToolsList) {
+      patched = patchToolsList(patched, ct, GTASKS_TOOLS);
+    }
+    if (localTasksCalls.length > 0) {
+      const localResponses = await runLocalTaskCalls(localTasksCalls);
+      patched = appendLocalResponses(patched, ct, localResponses);
+    }
+
     outHeaders.delete("content-length");
     return new Response(patched, {
       status: upstream.status,
@@ -536,20 +599,7 @@ async function handleMcpProxy(request, env, origin) {
   });
 }
 
-function patchInitializeIcons(rawText, contentType, branding) {
-  const applyPatch = (obj) => {
-    if (!obj || typeof obj !== "object") return obj;
-    if (Array.isArray(obj)) return obj.map(applyPatch);
-    if (obj.result && typeof obj.result === "object" && obj.result.serverInfo) {
-      obj.result.serverInfo = {
-        ...obj.result.serverInfo,
-        title: obj.result.serverInfo.title || branding.title,
-        icons: branding.icons,
-      };
-    }
-    return obj;
-  };
-
+function patchJsonRpcResponse(rawText, contentType, applyPatch) {
   try {
     if (contentType.includes("text/event-stream")) {
       return rawText
@@ -567,6 +617,51 @@ function patchInitializeIcons(rawText, contentType, branding) {
         .join("\n");
     }
     return JSON.stringify(applyPatch(JSON.parse(rawText)));
+  } catch {
+    return rawText;
+  }
+}
+
+function patchInitializeIcons(rawText, contentType, branding) {
+  const applyPatch = (obj) => {
+    if (!obj || typeof obj !== "object") return obj;
+    if (Array.isArray(obj)) return obj.map(applyPatch);
+    if (obj.result && typeof obj.result === "object" && obj.result.serverInfo) {
+      obj.result.serverInfo = {
+        ...obj.result.serverInfo,
+        title: branding.title,
+        icons: branding.icons,
+      };
+    }
+    return obj;
+  };
+  return patchJsonRpcResponse(rawText, contentType, applyPatch);
+}
+
+function patchToolsList(rawText, contentType, extraTools) {
+  const applyPatch = (obj) => {
+    if (!obj || typeof obj !== "object") return obj;
+    if (Array.isArray(obj)) return obj.map(applyPatch);
+    if (obj.result && typeof obj.result === "object" && Array.isArray(obj.result.tools)) {
+      const existingNames = new Set(obj.result.tools.map((t) => t && t.name));
+      const toAdd = extraTools.filter((t) => !existingNames.has(t.name));
+      obj.result.tools = [...obj.result.tools, ...toAdd];
+    }
+    return obj;
+  };
+  return patchJsonRpcResponse(rawText, contentType, applyPatch);
+}
+
+function appendLocalResponses(rawText, contentType, localResponses) {
+  if (!localResponses.length) return rawText;
+  try {
+    if (contentType.includes("text/event-stream")) {
+      const extra = localResponses.map((r) => `data: ${JSON.stringify(r)}`).join("\n\n");
+      return `${rawText.trimEnd()}\n\n${extra}\n\n`;
+    }
+    const parsed = JSON.parse(rawText);
+    const arr = Array.isArray(parsed) ? parsed : [parsed];
+    return JSON.stringify([...arr, ...localResponses]);
   } catch {
     return rawText;
   }
@@ -693,7 +788,7 @@ async function handleTasksSetup(request, env, origin) {
     : null;
 
   const statusHtml = savedTokens?.access_token
-    ? `<p class='ok'>Google Tasks 연결 상태: <strong>연결됨</strong> (갱신 시각: ${escapeHtml(savedTokens.updated_at || "-")})<br/>Gemini MCP 서버 URL: <code>${escapeHtml(origin)}/tasks-mcp</code></p>`
+    ? `<p class='ok'>Google Tasks 연결 상태: <strong>연결됨</strong> (갱신 시각: ${escapeHtml(savedTokens.updated_at || "-")})<br/>Gemini MCP 서버 URL (카카오 통합): <code>${escapeHtml(origin)}/mcp</code><br/>Google Tasks 단독 URL: <code>${escapeHtml(origin)}/tasks-mcp</code></p>`
     : `<p class='meta'>Google Tasks 연결 상태: <strong>미연결</strong></p>`;
 
   const bodyHtml = `
