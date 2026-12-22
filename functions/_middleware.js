@@ -1725,6 +1725,25 @@ const REMINDER_ITEM_SCHEMA = {
   required: ["method", "minutes"],
 };
 
+const BIRTHDAY_REMINDER_ITEM_SCHEMA = {
+  type: "object",
+  properties: {
+    method: {
+      type: "string",
+      enum: ["popup", "email"],
+      description: "알림 방식: popup(앱/푸시 알림) 또는 email(이메일 알림)",
+    },
+    minutes: {
+      type: "integer",
+      minimum: -1439,
+      maximum: 40320,
+      description:
+        "종일 생일 기준 알림 오프셋(분). 양수는 전날/이전(0~40320), 음수는 당일 00:00 이후(예: -540은 당일 오전 9시, 최소 -1439)",
+    },
+  },
+  required: ["method", "minutes"],
+};
+
 const CAL_TOOLS = [
   {
     name: "cal_default_reminders_set",
@@ -1910,8 +1929,8 @@ const CAL_TOOLS = [
         reminders: {
           type: "array",
           maxItems: 5,
-          items: REMINDER_ITEM_SCHEMA,
-          description: "선택: 개별 알림 목록 (최대 5개, 빈 배열 []이면 알림 없음)",
+          items: BIRTHDAY_REMINDER_ITEM_SCHEMA,
+          description: "선택: 개별 알림 목록 (최대 5개, 음수 분 허용, 빈 배열 []이면 알림 없음)",
         },
       },
       required: ["action"],
@@ -1987,7 +2006,7 @@ function normalizeDue(due) {
   return due;
 }
 
-function normalizeReminders(reminders) {
+function normalizeReminders(reminders, { minMinutes = 0 } = {}) {
   if (!Array.isArray(reminders)) {
     throw new Error("reminders/defaultReminders는 배열이어야 합니다.");
   }
@@ -2000,8 +2019,8 @@ function normalizeReminders(reminders) {
     if (method !== "popup" && method !== "email") {
       throw new Error(`지원하지 않는 알림 방식입니다: ${method} ('popup' 또는 'email'만 가능)`);
     }
-    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 40320) {
-      throw new Error(`알림 시간(minutes)은 0~40320 사이의 정수여야 합니다: ${item?.minutes}`);
+    if (!Number.isInteger(minutes) || minutes < minMinutes || minutes > 40320) {
+      throw new Error(`알림 시간(minutes)은 ${minMinutes}~40320 사이의 정수여야 합니다: ${item?.minutes}`);
     }
     return { method, minutes };
   });
@@ -2306,7 +2325,7 @@ async function executeGoogleCalendarTool(env, name, args = {}) {
         } else if (Array.isArray(args.reminders)) {
           payload.reminders = {
             useDefault: false,
-            overrides: normalizeReminders(args.reminders),
+            overrides: normalizeReminders(args.reminders, { minMinutes: -1439 }),
           };
         }
 
@@ -2374,7 +2393,7 @@ async function executeGoogleCalendarTool(env, name, args = {}) {
         } else if (Array.isArray(args.reminders)) {
           patchPayload.reminders = {
             useDefault: false,
-            overrides: normalizeReminders(args.reminders),
+            overrides: normalizeReminders(args.reminders, { minMinutes: -1439 }),
           };
         }
         if (Object.keys(patchPayload).length === 0) {
