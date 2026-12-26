@@ -1,0 +1,1074 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 연말 노-아이싱 쿠키 TV 가이드</title>
+  <link rel="icon" type="image/png" href="/favicon.png" sizes="192x192" />
+  <style>
+    :root {
+      --bg: #14100e;
+      --bg-elev: #1e1815;
+      --card: #261e1a;
+      --card-hi: #302621;
+      --ink: #fffaf2;
+      --muted: #cfc1b4;
+      --border: #3d3029;
+      --gold: #f5b951;
+      --gold-bg: rgba(245, 185, 81, 0.16);
+      --ruby: #e05252;
+      --ruby-bg: rgba(224, 82, 82, 0.16);
+      --pine: #4ea86d;
+      --pine-bg: rgba(78, 168, 109, 0.18);
+      --focus: #ffd166;
+      --font-scale: 1;
+    }
+
+    body.light {
+      --bg: #faf5ee;
+      --bg-elev: #f1e8dc;
+      --card: #ffffff;
+      --card-hi: #fffaf2;
+      --ink: #241a15;
+      --muted: #5c4b41;
+      --border: #dfd1c2;
+      --gold: #b4690e;
+      --gold-bg: #fef3dc;
+      --ruby: #b8292b;
+      --ruby-bg: #fdecec;
+      --pine: #216e3c;
+      --pine-bg: #eaf6ee;
+      --focus: #d97706;
+    }
+
+    body.big-text {
+      --font-scale: 1.15;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+      overflow: hidden;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button:focus-visible, a:focus-visible, .check-item:focus-visible {
+      outline: 4px solid var(--focus);
+      outline-offset: 3px;
+    }
+
+    .app {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* TOP BAR */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 24px;
+      background: var(--bg-elev);
+      border-bottom: 2px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 2px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: calc(17px * var(--font-scale));
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--card-hi);
+      color: var(--ink);
+    }
+
+    .tab-btn.active {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #1c1209;
+      transform: scale(1.04);
+    }
+
+    .top-tools {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .timer-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      border: 2px solid var(--pine);
+      border-radius: 14px;
+      padding: 7px 14px;
+      font-weight: 800;
+      font-size: calc(20px * var(--font-scale));
+      color: var(--ink);
+      cursor: pointer;
+    }
+
+    .timer-pill.running {
+      border-color: var(--gold);
+      background: var(--gold-bg);
+    }
+
+    .timer-pill.done {
+      border-color: var(--ruby);
+      background: var(--ruby);
+      color: #fff;
+      animation: pulse 0.8s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    .tool-btn {
+      appearance: none;
+      border: 2px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      font-size: calc(16px * var(--font-scale));
+      font-weight: 700;
+      padding: 10px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    .tool-btn:hover { background: var(--card-hi); }
+
+    /* STAGE */
+    .stage {
+      position: relative;
+      overflow-y: auto;
+      padding: 20px 28px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1760px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .slide.active {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .slide-title {
+      margin: 0;
+      font-size: calc(34px * var(--font-scale));
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: calc(17px * var(--font-scale));
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--gold-bg);
+      color: var(--gold);
+      border: 1.5px solid var(--gold);
+    }
+
+    /* GRIDS */
+    .split-hero {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .photo-frame {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+    }
+
+    .photo-frame img {
+      width: 100%;
+      height: auto;
+      max-height: 66vh;
+      object-fit: cover;
+      display: block;
+    }
+
+    .card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 20px;
+      padding: 20px 22px;
+    }
+
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: calc(23px * var(--font-scale));
+      color: var(--gold);
+    }
+
+    .card p, .card li {
+      font-size: calc(20px * var(--font-scale));
+      line-height: 1.55;
+      margin: 0 0 8px;
+    }
+
+    .card ol, .card ul {
+      margin: 0;
+      padding-left: 26px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .lineup-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-left: 7px solid var(--ruby);
+      border-radius: 18px;
+      padding: 15px 18px;
+    }
+
+    .lineup-card.pine { border-left-color: var(--pine); }
+    .lineup-card.gold { border-left-color: var(--gold); }
+    .lineup-card.cocoa { border-left-color: #c2855b; }
+
+    .lineup-card > strong {
+      display: block;
+      font-size: calc(22px * var(--font-scale));
+      margin-bottom: 4px;
+    }
+
+    .lineup-card span strong {
+      color: var(--ink);
+      font-weight: 800;
+    }
+
+    .lineup-card span {
+      font-size: calc(17.5px * var(--font-scale));
+      color: var(--muted);
+      line-height: 1.45;
+      display: block;
+    }
+
+    .hl {
+      display: inline-block;
+      background: var(--gold-bg);
+      color: var(--gold);
+      font-weight: 900;
+      padding: 1px 8px;
+      border-radius: 8px;
+    }
+
+    .hl-red {
+      display: inline-block;
+      background: var(--ruby-bg);
+      color: var(--ruby);
+      font-weight: 900;
+      padding: 1px 8px;
+      border-radius: 8px;
+    }
+
+    .hl-green {
+      display: inline-block;
+      background: var(--pine-bg);
+      color: var(--pine);
+      font-weight: 900;
+      padding: 1px 8px;
+      border-radius: 8px;
+    }
+
+    /* CHECKLIST */
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--bg-elev);
+      border: 2px solid var(--border);
+      border-radius: 14px;
+      font-size: calc(19px * var(--font-scale));
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .check-item:hover { background: var(--card-hi); }
+
+    .check-box {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 2.5px solid var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .check-item.done {
+      opacity: 0.48;
+      text-decoration: line-through;
+    }
+
+    .check-item.done .check-box {
+      background: var(--pine);
+      border-color: var(--pine);
+      color: #fff;
+    }
+
+    /* TIMER PANEL */
+    .timer-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      background: var(--bg-elev);
+      border: 2px solid var(--pine);
+      border-radius: 18px;
+    }
+
+    .timer-big {
+      font-size: calc(44px * var(--font-scale));
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--gold);
+      min-width: 150px;
+      text-align: center;
+    }
+
+    .preset-btn {
+      appearance: none;
+      border: 2px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      font-size: calc(18px * var(--font-scale));
+      font-weight: 800;
+      padding: 12px 18px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    .preset-btn.primary {
+      background: var(--pine);
+      border-color: var(--pine);
+      color: #fff;
+    }
+
+    .preset-btn.danger {
+      background: var(--ruby-bg);
+      border-color: var(--ruby);
+      color: var(--ruby);
+    }
+
+    .preset-btn:hover { filter: brightness(1.1); }
+
+    /* TIMELINE */
+    .tl-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .tl-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 18px;
+    }
+
+    .tl-time {
+      display: inline-block;
+      background: var(--pine);
+      color: #fff;
+      font-weight: 900;
+      font-size: calc(17px * var(--font-scale));
+      padding: 4px 12px;
+      border-radius: 10px;
+      margin-bottom: 8px;
+    }
+
+    .tl-card strong {
+      display: block;
+      font-size: calc(21px * var(--font-scale));
+      margin-bottom: 6px;
+    }
+
+    .tl-card p {
+      margin: 0;
+      font-size: calc(17.5px * var(--font-scale));
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    /* BOTTOM NAV */
+    .bottombar {
+      display: grid;
+      grid-template-columns: 240px 1fr 240px;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 24px;
+      background: var(--bg-elev);
+      border-top: 2px solid var(--border);
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 2px solid var(--gold);
+      background: var(--card);
+      color: var(--ink);
+      font-size: calc(22px * var(--font-scale));
+      font-weight: 900;
+      padding: 14px 20px;
+      border-radius: 16px;
+      cursor: pointer;
+    }
+
+    .nav-btn.next {
+      background: var(--gold);
+      color: #1c1209;
+    }
+
+    .nav-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .progress-wrap {
+      text-align: center;
+    }
+
+    .progress-text {
+      font-size: calc(18px * var(--font-scale));
+      font-weight: 800;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .progress-bar {
+      height: 10px;
+      background: var(--card);
+      border-radius: 999px;
+      overflow: hidden;
+      max-width: 520px;
+      margin: 0 auto;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--gold);
+      transition: width 0.25s ease;
+    }
+
+    /* MOBILE / SMALLER SCREEN FALLBACK */
+    @media (max-width: 960px) {
+      html, body { overflow: auto; }
+      .app { height: auto; min-height: 100vh; }
+      .stage { overflow: visible; padding: 14px; }
+      .split-hero, .grid-2, .grid-3, .tl-grid { grid-template-columns: 1fr; }
+      .bottombar { grid-template-columns: 1fr 1fr; position: sticky; bottom: 0; }
+      .progress-wrap { display: none; }
+      .slide-title { font-size: 24px; flex-wrap: wrap; }
+      .tab-btn { font-size: 14px; padding: 7px 11px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <!-- TOP NAVIGATION -->
+  <header class="topbar">
+    <nav class="tabs" aria-label="단계 메뉴">
+      <button class="tab-btn active" data-go="0">1. 완성</button>
+      <button class="tab-btn" data-go="1">2. 타임라인</button>
+      <button class="tab-btn" data-go="2">3. 계량표</button>
+      <button class="tab-btn" data-go="3">4. 반죽</button>
+      <button class="tab-btn" data-go="4">5. 냉동·굽기</button>
+      <button class="tab-btn" data-go="5">6. 데코사진</button>
+      <button class="tab-btn" data-go="6">7. 초코·마무리</button>
+      <button class="tab-btn" data-go="7">8. 응급처치</button>
+    </nav>
+    <div class="top-tools">
+      <button id="miniTimerBtn" class="timer-pill" title="클릭해서 타이머 시작/일시정지">
+        <span>⏱</span><span id="miniTimerText">13:00</span>
+      </button>
+      <button id="fontBtn" class="tool-btn" type="button">가+ 크게</button>
+      <button id="themeBtn" class="tool-btn" type="button">☀️ 밝게</button>
+    </div>
+  </header>
+
+  <!-- SLIDE STAGE -->
+  <main class="stage">
+    <!-- SLIDE 1: HERO & LINEUP -->
+    <section class="slide active" data-slide="0">
+      <h1 class="slide-title">
+        <span>🎄 NO 아이싱! 연말 홀리데이 쿠키 박스</span>
+        <span class="badge">버터 454g 올킬 · 2시간 30분 · 약 85개</span>
+      </h1>
+      <div class="split-hero">
+        <div class="photo-frame">
+          <img src="/cookie/hero.jpg" alt="연말 노아이싱 쿠키 완성 사진" />
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="lineup-card">
+            <strong>① 루비 스노우 린저 (바닐라·레몬)</strong>
+            <span>틀: 눈꽃·눈사람 · 구멍 뚫어 굽기 → 슈가파우더+코코넛 눈 → 산딸기잼 샌드 (+석류알)</span>
+          </div>
+          <div class="lineup-card pine">
+            <strong>② 다크초코 피스타치오 트리 (초코·커피)</strong>
+            <span>틀: 트리·눈꽃 · 사선 초코 디핑 → 다진 피스타치오 + 초코베이비 + 초콜릿 쉐이빙</span>
+          </div>
+          <div class="lineup-card gold">
+            <strong>③ 아몬드·피칸 허그 쿠키맨 (시나몬·피칸)</strong>
+            <span>틀: 진저브레드맨 · 굽기 전 통아몬드/피칸을 팔로 꼬옥 안아 굽기 + 초코 눈·단추</span>
+          </div>
+          <div class="lineup-card cocoa">
+            <strong>④ 크런치 코 루돌프 (바닐라/시나몬)</strong>
+            <span>틀: 루돌프·양말 · 하단 초코 디핑 + 부순 그래놀라 크런치 + 산딸기잼 빨간 코</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: TIMELINE & KITCHEN TIMER -->
+    <section class="slide" data-slide="1">
+      <h1 class="slide-title">
+        <span>⏱️ 2시간 30분 칼각 타임라인 &amp; 주방 타이머</span>
+        <span class="badge">리모컨 숫자 1~8로 바로 이동</span>
+      </h1>
+
+      <div class="timer-panel">
+        <div id="bigTimerText" class="timer-big">13:00</div>
+        <button class="preset-btn" data-sec="900">❄️ 15분 급속냉동</button>
+        <button class="preset-btn" data-sec="780">🔥 13분 오븐굽기</button>
+        <button class="preset-btn" data-sec="300">🧊 5분 식힘/냉장</button>
+        <button class="preset-btn" id="plusMinBtn">+1분</button>
+        <button class="preset-btn primary" id="toggleTimerBtn">▶ 시작</button>
+        <button class="preset-btn danger" id="resetTimerBtn">↺ 리셋</button>
+      </div>
+
+      <div class="tl-grid">
+        <div class="tl-card">
+          <span class="tl-time">0:00 ~ 0:15</span>
+          <strong>사전 준비 &amp; 계량</strong>
+          <p>쿠키 틀 물기 완벽 건조, 버터 454g 말랑화, 달걀 실온화, 견과류 다지기</p>
+        </div>
+        <div class="tl-card">
+          <span class="tl-time">0:15 ~ 0:30</span>
+          <strong>마스터 반죽 &amp; 3분할</strong>
+          <p>한 볼에 크림화+아몬드가루 → 정확히 3등분(338g씩) → 3가지 맛 가루 혼합</p>
+        </div>
+        <div class="tl-card">
+          <span class="tl-time">0:30 ~ 0:45</span>
+          <strong>미리 밀기 + 15분 냉동</strong>
+          <p>종이호일 사이 4~5mm 밀어 냉동! 동시에 오븐 170°C 예열 + 쉐이빙 초코 냉동</p>
+        </div>
+        <div class="tl-card">
+          <span class="tl-time">0:45 ~ 1:45</span>
+          <strong>찍기 &amp; 4판 릴레이 굽기</strong>
+          <p>1판 굽는 13분 동안 다음 판 찍기! 구운 쿠키는 식힘망에서 완전 냉각</p>
+        </div>
+        <div class="tl-card">
+          <span class="tl-time">1:45 ~ 2:20</span>
+          <strong>노-아이싱 4대 데코</strong>
+          <p>동전 초코 중탕(5분) → 린저 잼 샌드 → 사선 디핑·쉐이빙 → 눈·코 마무리</p>
+        </div>
+        <div class="tl-card">
+          <span class="tl-time">2:20 ~ 2:30</span>
+          <strong>초코 굳히기 &amp; 플레이팅</strong>
+          <p>서늘한 곳(또는 냉장 5분) 세팅 후 연말 쿠키 틴박스/접시 완성!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: INGREDIENTS CHECKLIST -->
+    <section class="slide" data-slide="2">
+      <h1 class="slide-title">
+        <span>⚖️ 정밀 계량표 (클릭해서 체크!)</span>
+        <span class="badge">마스터 1,013g → 3등분(볼당 338g)</span>
+      </h1>
+      <div class="grid-3">
+        <div class="card">
+          <h3>A. 마스터 베이스 (한 볼에 전부)</h3>
+          <div class="check-list">
+            <div class="check-item" tabindex="0" data-key="m1"><span class="check-box"></span><span>무염버터 <span class="hl">454g</span> (말랑하게)</span></div>
+            <div class="check-item" tabindex="0" data-key="m2"><span class="check-box"></span><span>슈가파우더 <span class="hl">270g</span></span></div>
+            <div class="check-item" tabindex="0" data-key="m3"><span class="check-box"></span><span>소금 <span class="hl">4.5g</span> (1작은술)</span></div>
+            <div class="check-item" tabindex="0" data-key="m4"><span class="check-box"></span><span>실온 달걀 <span class="hl">2개 (105g)</span></span></div>
+            <div class="check-item" tabindex="0" data-key="m5"><span class="check-box"></span><span>아몬드가루 <span class="hl">180g</span></span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>B. 3가지 도우 (볼당 338g에 추가)</h3>
+          <div class="check-list">
+            <div class="check-item" tabindex="0" data-key="d1"><span class="check-box"></span><span><strong>[A 바닐라]</strong> 박력분 <span class="hl">230g</span> + 바닐라빈 1개 + 레몬즙 1t</span></div>
+            <div class="check-item" tabindex="0" data-key="d2"><span class="check-box"></span><span><strong>[B 초코]</strong> 박력분 <span class="hl">190g</span> + 코코아 <span class="hl">40g</span> + (커피 4g+우유 1T)</span></div>
+            <div class="check-item" tabindex="0" data-key="d3"><span class="check-box"></span><span><strong>[C 시나몬]</strong> 박력분 <span class="hl">215g</span> + 코코아 <span class="hl">10g</span> + 시나몬 <span class="hl">5g</span> + 다진 피칸 <span class="hl">30g</span></span></div>
+            <div class="check-item" tabindex="0" data-key="d4"><span class="check-box"></span><span><em>(선택)</em> 도우 A 일부에 초록 색소 1방울 / 치즈 20g 변주 가능</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>C. 노-아이싱 4대 데코 재료</h3>
+          <div class="check-list">
+            <div class="check-item" tabindex="0" data-key="t1"><span class="check-box"></span><span>동전 초코 <span class="hl">230g</span> (디핑 160 + 쉐이빙 70)</span></div>
+            <div class="check-item" tabindex="0" data-key="t2"><span class="check-box"></span><span>산딸기잼(딸기/자두) <span class="hl">4~5T</span> + 석류알</span></div>
+            <div class="check-item" tabindex="0" data-key="t3"><span class="check-box"></span><span>통아몬드·통피칸(밤) <span class="hl">25~30알</span></span></div>
+            <div class="check-item" tabindex="0" data-key="t4"><span class="check-box"></span><span>다진 피스타치오 <span class="hl">30g</span> + 초코베이비</span></div>
+            <div class="check-item" tabindex="0" data-key="t5"><span class="check-box"></span><span>코코넛가루 3T + 슈가파우더 3T + 부순 그래놀라</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: STEP 0 ~ STEP 2 -->
+    <section class="slide" data-slide="3">
+      <h1 class="slide-title">
+        <span>🥣 STEP 0 ~ 2. 마스터 반죽 &amp; 3가지 맛 분할</span>
+        <span class="badge">0:00 ~ 0:30 (30분)</span>
+      </h1>
+      <div class="grid-3">
+        <div class="card">
+          <h3>STEP 0. 사전 준비 (15분)</h3>
+          <ol>
+            <li><strong>쿠키 틀 물기 100% 건조</strong> (물기 있으면 반죽 들러붙음!)</li>
+            <li><strong>버터 454g 말랑화</strong>: 차가우면 깍둑썰기 후 전자레인지 <span class="hl">10초씩</span> 끊어 돌리기 (기름 녹으면 X!)</li>
+            <li><strong>달걀 실온화</strong>: 껍질째 따뜻한 물(40°C) 3분 담그기</li>
+            <li>피스타치오 30g은 굵게, 도우 C용 피칸 30g은 <strong>아주 곱게</strong> 다지기</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h3>STEP 1. 마스터 크림화 (8분)</h3>
+          <ol>
+            <li>말랑한 <strong>버터 454g</strong>을 부드럽게 풀기</li>
+            <li><strong>슈가파우더 270g + 소금 4.5g</strong> 넣고 저속 <span class="hl-red">30초~1분만!</span> (과휘핑 금지 → 모양 퍼짐)</li>
+            <li>푼 <strong>달걀 2개</strong>를 3번에 나눠 넣으며 완전히 흡수</li>
+            <li><strong>아몬드가루 180g</strong> 넣고 매끄럽게 혼합</li>
+          </ol>
+        </div>
+
+        <div class="card">
+          <h3>STEP 2. 3등분 &amp; 가루 혼합 (7분)</h3>
+          <ol>
+            <li>볼 3개에 <span class="hl">338g씩</span> 나누기</li>
+            <li><strong>A(바닐라)</strong>: 바닐라빈 씨 + 레몬즙 1t + 박력분 230g</li>
+            <li><strong>B(초코)</strong>: (커피 4g+우유 1T) + 박력분 190g + 코코아 40g</li>
+            <li><strong>C(시나몬)</strong>: 박력분 215g + 코코아 10g + 시나몬 5g + 피칸 30g</li>
+          </ol>
+          <p style="margin-top:10px;"><span class="hl-red">⚠️ 치대기 금지!</span> 날가루만 안 보이면 즉시 스톱!</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: STEP 3 ~ STEP 4 -->
+    <section class="slide" data-slide="4">
+      <h1 class="slide-title">
+        <span>❄️🔥 STEP 3 ~ 4. 급속 냉동 &amp; 170°C 릴레이 굽기</span>
+        <span class="badge">0:30 ~ 1:45 (75분)</span>
+      </h1>
+      <div class="grid-2">
+        <div class="card">
+          <h3>STEP 3. 미리 밀기 &amp; 15분 급속 냉동</h3>
+          <ol>
+            <li>3가지 반죽을 각각 <strong>2등분(총 6장)</strong></li>
+            <li>종이호일 2장 사이에 넣고 <span class="hl">4~5mm 두께</span>로 균일하게 밀기 <em>(양옆 나무젓가락 대면 완벽!)</em></li>
+            <li>쟁반에 겹쳐 <span class="hl-green">냉동실 딱 15분!</span></li>
+            <li><strong>기다리는 15분 동안</strong>:
+              <br />① <strong>오븐 170°C 예열</strong>
+              <br />② <strong>쉐이빙용 초코 70g</strong> 녹여 종이컵 바닥에 1.5cm 부어 <strong>냉동실 15분</strong> (갈기 100배 쉬워짐!)
+            </li>
+          </ol>
+          <div style="margin-top:14px;display:flex;gap:10px;">
+            <button class="preset-btn primary" data-sec="900" data-autostart="1">❄️ 15분 냉동 타이머 바로 시작</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>STEP 4. 틀 찍기 &amp; 4판 릴레이 (170°C · 12~14분)</h3>
+          <ul>
+            <li><strong>한 장씩만</strong> 냉동실에서 꺼내 찍기! (1판 굽는 동안 다음 판 찍기)</li>
+            <li><strong>눈꽃 린저(A)</strong>: 짝수로 찍고, 절반(윗장)만 가운데 구멍 뚫기</li>
+            <li><strong>허그 쿠키맨(C)</strong>: 배 위에 <strong>통아몬드/피칸</strong> 올리고 <strong>양팔을 안쪽으로 접어</strong> 감싸기</li>
+            <li><strong>루돌프 뿔</strong>: 얇은 뒤집개(스패출러)로 떠서 옮기면 안 부러짐!</li>
+            <li><strong>굽기</strong>: <span class="hl">170°C 12~14분</span> (구멍 뚫린 윗장은 11분부터 확인!)</li>
+            <li><span class="hl-red">완전 냉각!</span> 팬 위 5분 식힌 뒤 식힘망으로 옮기기</li>
+          </ul>
+          <div style="margin-top:12px;display:flex;gap:10px;">
+            <button class="preset-btn primary" data-sec="780" data-autostart="1">🔥 13분 오븐 타이머 바로 시작</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: DECO VISUAL GUIDE -->
+    <section class="slide" data-slide="5">
+      <h1 class="slide-title">
+        <span>🎨 STEP 5. 아이싱 없는 4대 데코 비주얼 가이드</span>
+        <span class="badge">1:45 ~ 2:20 (35분)</span>
+      </h1>
+      <div class="split-hero">
+        <div class="photo-frame">
+          <img src="/cookie/deco.jpg" alt="4대 노아이싱 데코 테크닉 가이드" />
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="lineup-card">
+            <strong>① [좌상] 루비 스노우 린저</strong>
+            <span>구멍 뚫린 <strong>윗장만</strong> 슈가파우더 3T + 코코넛 2T 눈 뿌리기 → 아랫장에 산딸기잼 반 t 올려 샌드 → 서빙 시 석류알 톡!</span>
+          </div>
+          <div class="lineup-card pine">
+            <strong>② [우상] 사선 초코 디핑 트리</strong>
+            <span>식은 초코 트리를 <strong>사선으로 절반 푹 디핑</strong> → 굳기 전(1분 내!) 다진 초록 피스타치오 + 초코베이비 + 코코넛 눈 톡톡!</span>
+          </div>
+          <div class="lineup-card cocoa">
+            <strong>③ [좌하] 초콜릿 가는 기법 (쉐이빙)</strong>
+            <span>냉동 굳힌 초코 덩어리를 키친타월로 잡고, 촉촉한 디핑 쿠키 위에서 <strong>강판으로 눈처럼 갈거나 필러로 컬</strong> 만들기!</span>
+          </div>
+          <div class="lineup-card gold">
+            <strong>④ [우하] 허그 쿠키맨 &amp; 루돌프</strong>
+            <span>허그 쿠키맨은 이쑤시개로 초코 눈·단추만 콕! 루돌프는 턱만 초코 디핑 → <strong>부순 그래놀라</strong> 찍고 산딸기잼 빨간 코!</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: CHOCOLATE DETAIL -->
+    <section class="slide" data-slide="6">
+      <h1 class="slide-title">
+        <span>🍫 초콜릿 중탕 &amp; 가는 기법 핵심 포인트</span>
+        <span class="badge">실패 ZERO 쇼콜라티에 팁</span>
+      </h1>
+      <div class="grid-3">
+        <div class="card">
+          <h3>1. 동전 초코 완벽 중탕 (5분)</h3>
+          <ul>
+            <li>냄비 물 <span class="hl">60°C</span> (불 끈 상태!) 위에 볼 올리기</li>
+            <li><span class="hl-red">물방울 1방울도 절대 금지!</span> (들어가면 뻑뻑해짐)</li>
+            <li><strong>바삭 코팅(선물용)</strong>: 초콜릿 100% 그대로</li>
+            <li><strong>부드러운 가나슈</strong>: 따뜻한 생크림 2큰술 혼합</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>2. 초콜릿 가는 기법 2종</h3>
+          <ul>
+            <li><strong>❄️ 초코 눈꽃 (강판/제스터)</strong>:<br />냉동 15분 굳힌 초코 덩어리를 키친타월로 잡고 디핑 직후 쿠키 위에 슥슥!</li>
+            <li><strong>🎀 초코 컬 (감자필러)</strong>:<br />실온(20~22°C) 초코 덩어리 옆면을 감자필러로 길게 밀면 돌돌 말린 리본 탄생!</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>3. 남은 틀(눈사람·양말·종) 활용</h3>
+          <ul>
+            <li><strong>⛄ 눈사람</strong>: 바닐라 반죽 → 아랫배만 초코 디핑 + 코코넛가루 눈 + 초코베이비 단추 2개</li>
+            <li><strong>🧦 양말·종</strong>: 초코/시나몬 반죽 → 윗부분만 초코 디핑 + 피스타치오 &amp; 그래놀라 크런치!</li>
+            <li><strong>✨ 초미니 눈</strong>: 초코 접착제 위 참깨(검은깨) 콕!</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: STORAGE & EMERGENCY QA -->
+    <section class="slide" data-slide="7">
+      <h1 class="slide-title">
+        <span>🎁 굳히기 · 보관 &amp; 1초 응급처치 Q&amp;A</span>
+        <span class="badge">2:20 ~ 2:30 마무리</span>
+      </h1>
+      <div class="grid-2">
+        <div class="card">
+          <h3>🧊 초콜릿 세팅 &amp; 보관법</h3>
+          <ul>
+            <li><strong>세팅</strong>: 서늘한 곳 10~15분 (급하면 <span class="hl-green">냉장실 딱 5분!</span> 오래 두면 결로 생김)</li>
+            <li><strong>초코·허그 쿠키</strong>: 밀폐용기 실온 <span class="hl">7~10일</span> 바삭 유지</li>
+            <li><strong>잼 샌드 린저</strong>: 하루 지나면 촉촉해짐 → 바삭하게 먹으려면 <strong>당일/먹기 직전 샌드</strong>!</li>
+            <li><strong>석류알</strong>: 반드시 서빙 직전에 올리기</li>
+          </ul>
+          <div style="margin-top:12px;">
+            <button class="preset-btn primary" data-sec="300" data-autostart="1">🧊 5분 냉장 세팅 타이머 시작</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>🚑 베이킹 중 1초 응급처치</h3>
+          <ul>
+            <li><strong>Q. 반죽이 질어서 틀에 들러붙어요!</strong><br />→ 밀가루 추가 금지! 종이호일째 <span class="hl-green">냉동실 5분</span> 넣었다 꺼내면 칼같이 찍힙니다.</li>
+            <li><strong>Q. 중탕 초콜릿이 뻑뻑해졌어요!</strong><br />→ 따뜻한 <strong>식용유 1작은술</strong> 또는 <strong>생크림 1큰술</strong> 넣고 힘차게 저으면 복구!</li>
+            <li><strong>Q. 자투리 반죽이 많이 남았어요!</strong><br />→ 바닐라+초코 자투리를 대충 합쳐 밀면 예쁜 <strong>마블 쿠키</strong> 완성!</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM TV REMOTE BAR -->
+  <footer class="bottombar">
+    <button id="prevBtn" class="nav-btn" type="button">◀ 이전 단계</button>
+    <div class="progress-wrap">
+      <div id="progressText" class="progress-text">1 / 8 · 리모컨 ◀ ▶ 또는 숫자 1~8 키로 이동</div>
+      <div class="progress-bar"><div id="progressFill" class="progress-fill" style="width:12.5%"></div></div>
+    </div>
+    <button id="nextBtn" class="nav-btn next" type="button">다음 단계 ▶</button>
+  </footer>
+</div>
+
+<script>
+(function () {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const tabs = Array.from(document.querySelectorAll('.tab-btn'));
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const progressText = document.getElementById('progressText');
+  const progressFill = document.getElementById('progressFill');
+  let current = 0;
+
+  function go(idx) {
+    current = Math.max(0, Math.min(slides.length - 1, idx));
+    slides.forEach((s, i) => s.classList.toggle('active', i === current));
+    tabs.forEach((t, i) => t.classList.toggle('active', i === current));
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === slides.length - 1;
+    progressText.textContent = (current + 1) + ' / ' + slides.length + ' · 리모컨 ◀ ▶ 또는 숫자 1~8 키로 이동';
+    progressFill.style.width = (((current + 1) / slides.length) * 100) + '%';
+    document.querySelector('.stage').scrollTop = 0;
+  }
+
+  prevBtn.addEventListener('click', () => go(current - 1));
+  nextBtn.addEventListener('click', () => go(current + 1));
+  tabs.forEach((btn) => btn.addEventListener('click', () => go(Number(btn.dataset.go))));
+
+  // LG TV Remote & Keyboard support (D-Pad, Channel keys, Number keys 1-8)
+  document.addEventListener('keydown', (e) => {
+    const k = e.key;
+    const c = e.keyCode;
+    if (k === 'ArrowRight' || k === 'PageDown' || c === 39 || c === 427) {
+      if (document.activeElement && document.activeElement.classList.contains('tab-btn')) return;
+      e.preventDefault();
+      go(current + 1);
+    } else if (k === 'ArrowLeft' || k === 'PageUp' || c === 37 || c === 428) {
+      if (document.activeElement && document.activeElement.classList.contains('tab-btn')) return;
+      e.preventDefault();
+      go(current - 1);
+    } else if (k >= '1' && k <= '8') {
+      go(Number(k) - 1);
+    }
+  });
+
+  // Touch swipe for mobile/tablet
+  let touchX = null;
+  document.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    if (Math.abs(dx) > 65) {
+      if (dx < 0) go(current + 1);
+      else go(current - 1);
+    }
+    touchX = null;
+  }, { passive: true });
+
+  // Theme & Font size toggles
+  const themeBtn = document.getElementById('themeBtn');
+  themeBtn.addEventListener('click', () => {
+    const isLight = document.body.classList.toggle('light');
+    themeBtn.textContent = isLight ? '🌙 어둡게' : '☀️ 밝게';
+  });
+
+  const fontBtn = document.getElementById('fontBtn');
+  fontBtn.addEventListener('click', () => {
+    const isBig = document.body.classList.toggle('big-text');
+    fontBtn.textContent = isBig ? '가- 보통' : '가+ 크게';
+  });
+
+  // Persistent Ingredient Checklist
+  const STORAGE_KEY = 'yuniku_cookie_checks_v1';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch (_) {}
+
+  document.querySelectorAll('.check-item').forEach((item) => {
+    const key = item.dataset.key;
+    const box = item.querySelector('.check-box');
+    const apply = (val) => {
+      item.classList.toggle('done', !!val);
+      box.textContent = val ? '✓' : '';
+    };
+    apply(saved[key]);
+
+    const toggle = () => {
+      saved[key] = !saved[key];
+      apply(saved[key]);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saved)); } catch (_) {}
+    };
+    item.addEventListener('click', toggle);
+    item.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+    });
+  });
+
+  // Built-in Kitchen Timer with Web Audio Chime
+  const miniTimerBtn = document.getElementById('miniTimerBtn');
+  const miniTimerText = document.getElementById('miniTimerText');
+  const bigTimerText = document.getElementById('bigTimerText');
+  const toggleTimerBtn = document.getElementById('toggleTimerBtn');
+  const resetTimerBtn = document.getElementById('resetTimerBtn');
+  const plusMinBtn = document.getElementById('plusMinBtn');
+
+  let baseSec = 780;
+  let remainSec = 780;
+  let intervalId = null;
+
+  function fmt(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function beep() {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.28, 0.56].forEach((delay) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.25, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + 0.24);
+      });
+    } catch (_) {}
+  }
+
+  function renderTimer() {
+    const t = fmt(remainSec);
+    miniTimerText.textContent = t;
+    bigTimerText.textContent = t;
+    miniTimerBtn.classList.toggle('running', !!intervalId);
+    miniTimerBtn.classList.toggle('done', remainSec === 0);
+    toggleTimerBtn.textContent = intervalId ? '⏸ 일시정지' : '▶ 시작';
+  }
+
+  function startTimer() {
+    if (intervalId) return;
+    if (remainSec <= 0) remainSec = baseSec;
+    intervalId = setInterval(() => {
+      remainSec = Math.max(0, remainSec - 1);
+      renderTimer();
+      if (remainSec === 0) {
+        clearInterval(intervalId);
+        intervalId = null;
+        renderTimer();
+        beep();
+      }
+    }, 1000);
+    renderTimer();
+  }
+
+  function stopTimer() {
+    if (intervalId) {
+      clearInterval(intervalId);
+      intervalId = null;
+    }
+    renderTimer();
+  }
+
+  function toggleTimer() {
+    if (intervalId) stopTimer();
+    else startTimer();
+  }
+
+  toggleTimerBtn.addEventListener('click', toggleTimer);
+  miniTimerBtn.addEventListener('click', toggleTimer);
+  resetTimerBtn.addEventListener('click', () => {
+    stopTimer();
+    remainSec = baseSec;
+    renderTimer();
+  });
+  plusMinBtn.addEventListener('click', () => {
+    remainSec += 60;
+    baseSec = Math.max(baseSec, remainSec);
+    renderTimer();
+  });
+
+  document.querySelectorAll('[data-sec]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      stopTimer();
+      baseSec = Number(btn.dataset.sec);
+      remainSec = baseSec;
+      renderTimer();
+      if (btn.dataset.autostart === '1') startTimer();
+    });
+  });
+
+  renderTimer();
+  go(0);
+})();
+</script>
+</body>
+</html>
